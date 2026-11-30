@@ -113,20 +113,186 @@ local function number(value)
     return tonumber(value) or 0
 end
 
-local function celsius_from_thermal()
-    local file = io.open(THERMAL, 'r')
+local GPU_NAME_OVERRIDE = nil
+
+local function read_file(path)
+    local file = io.open(path, 'r')
     if not file then return nil end
-    local raw = file:read('*l')
+    local line = file:read('*l')
     file:close()
-    local value = tonumber(raw)
+    return line
+end
+
+local function read_number(path)
+    return tonumber(read_file(path))
+end
+
+local function list_dir(path)
+    local items = {}
+    local handle = io.popen('ls -1 "' .. path .. '" 2>/dev/null')
+    if handle then
+        for line in handle:lines() do items[#items + 1] = line end
+        handle:close()
+    end
+    return items
+end
+
+local CPU_HWMON = { k10temp = true, zenpower = true, k8temp = true, coretemp = true }
+local CPU_TEMP_LABEL_RANK = { Tdie = 1, ['Package id 0'] = 1, Tctl = 2 }
+local cpu_temp_path = nil
+
+local function find_cpu_temp_path()
+    for _, hw in ipairs(list_dir('/sys/class/hwmon')) do
+        local dir = '/sys/class/hwmon/' .. hw
+        if CPU_HWMON[read_file(dir .. '/name') or ''] then
+            local best, best_rank = dir .. '/temp1_input', 50
+            for i = 1, 8 do
+                local rank = CPU_TEMP_LABEL_RANK[read_file(dir .. '/temp' .. i .. '_label') or '']
+                if rank and rank < best_rank then
+                    best, best_rank = dir .. '/temp' .. i .. '_input', rank
+                end
+            end
+            return best
+        end
+    end
+    return nil
+end
+
+local function cpu_temperature()
+    if cpu_temp_path == nil then
+        cpu_temp_path = find_cpu_temp_path() or false
+    end
+    local value = read_number(cpu_temp_path or THERMAL)
+    if not value and cpu_temp_path then value = read_number(THERMAL) end
     return value and math.floor(value / 1000 + 0.5) or nil
 end
 
+local function clean_cpu_name(name)
+    name = name:gsub('%(R%)', ''):gsub('%(TM%)', '')
+        :gsub(' CPU .*', '')
+        :gsub(' %d+%-Core Processor.*', '')
+        :gsub(' [wW]/ Radeon.*', '')
+        :gsub(' with Radeon.*', '')
+        :gsub(' Processor$', '')
+        :gsub('%s+', ' ')
+    return (name:match('^%s*(.-)%s*$'))
+end
+
+local sys_cpu_name = nil
+local function get_cpu_name()
+    if sys_cpu_name then return sys_cpu_name end
+    local file = io.open('/proc/cpuinfo', 'r')
+    if file then
+        for line in file:lines() do
+            local name = line:match('model name%s+:%s+(.*)')
+            if name then
+                sys_cpu_name = clean_cpu_name(name)
+                break
+            end
+        end
+        file:close()
+    end
+    return sys_cpu_name or 'Unknown CPU'
+end
+
+local function parse_amd_gpu_name(line)
+    local tail = line and line:match('%[AMD/ATI%]%s*(.*)$')
+    if not tail then return 'Radeon Graphics' end
+    tail = tail:gsub('%s*%(rev %x+%)%s*$', '')
+    local model = tail:match('%[(.-)%]')
+    if model and model:find('Radeon', 1, true) then
+        model = model:match('^([^/]+)') or model
+        return (model:gsub('^%s+', ''):gsub('%s+$', ''))
+    end
+    local codename = tail:match('^([^%[]-)%s*$')
+    if codename and codename ~= '' then return 'Radeon Graphics (' .. codename .. ')' end
+    return 'Radeon Graphics'
+end
+
+local function amd_gpu_name(device)
+    local product = read_file(device .. '/product_name')
+    if product and product ~= '' then return product end
+    local slot = nil
+    local uevent = io.open(device .. '/uevent', 'r')
+    if uevent then
+        for line in uevent:lines() do
+            local value = line:match('^PCI_SLOT_NAME=([%x:%.]+)$')
+            if value then
+                slot = value
+                break
+            end
+        end
+        uevent:close()
+    end
+    if not slot then return 'Radeon Graphics' end
+    local handle = io.popen('lspci -s ' .. slot .. ' 2>/dev/null')
+    local line = handle and handle:read('*l')
+    if handle then handle:close() end
+    return parse_amd_gpu_name(line)
+end
+
+local gpu_info = nil
+
+local function detect_gpu()
+    local handle = io.popen('nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null')
+    if handle then
+        local name = handle:read('*l')
+        handle:close()
+        if name and name ~= '' then
+            return { vendor = 'nvidia', name = (name:gsub('NVIDIA GeForce ', '')) }
+        end
+    end
+
+    local best = nil
+    for _, entry in ipairs(list_dir('/sys/class/drm')) do
+        if entry:match('^card%d+$') then
+            local device = '/sys/class/drm/' .. entry .. '/device'
+            if read_file(device .. '/vendor') == '0x1002' and read_number(device .. '/gpu_busy_percent') then
+                local vram = read_number(device .. '/mem_info_vram_total') or 0
+                if not best or vram > best.vram_total then
+                    local temp_path = nil
+                    local hw = list_dir(device .. '/hwmon')[1]
+                    if hw then temp_path = device .. '/hwmon/' .. hw .. '/temp1_input' end
+                    best = { vendor = 'amd', device = device, vram_total = vram, temp_path = temp_path }
+                end
+            end
+        end
+    end
+    if best then best.name = amd_gpu_name(best.device) end
+    return best
+end
+
+local function get_gpu()
+    if gpu_info == nil then gpu_info = detect_gpu() or false end
+    return gpu_info or nil
+end
+
 local function gpu_values()
-    local raw = conky_value(
-        '${execi 5 nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits}')
-    local util, used, total, temp = raw:match('(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)')
-    return { util = tonumber(util), used = tonumber(used), total = tonumber(total), temp = tonumber(temp) }
+    local gpu = get_gpu()
+    if not gpu then return {} end
+
+    if gpu.vendor == 'nvidia' then
+        local raw = conky_value(
+            '${execi 5 nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits}')
+        local util, used, total, temp = raw:match('(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)')
+        return { util = tonumber(util), used = tonumber(used), total = tonumber(total), temp = tonumber(temp) }
+    end
+
+    local used = read_number(gpu.device .. '/mem_info_vram_used')
+    local temp = gpu.temp_path and read_number(gpu.temp_path)
+    local has_vram = used and gpu.vram_total > 0
+    return {
+        util = read_number(gpu.device .. '/gpu_busy_percent'),
+        used = has_vram and math.floor(used / 1048576) or nil,
+        total = has_vram and math.floor(gpu.vram_total / 1048576) or nil,
+        temp = temp and math.floor(temp / 1000 + 0.5) or nil,
+    }
+end
+
+local function get_gpu_name()
+    if GPU_NAME_OVERRIDE then return GPU_NAME_OVERRIDE end
+    local gpu = get_gpu()
+    return gpu and gpu.name or 'Unknown GPU'
 end
 
 local function speed_text(value)
@@ -163,78 +329,13 @@ local function draw_weather(cr, width, height)
     image(cr, state.icon, width - 132, 24, 96)
 end
 
-local sys_cpu_name = nil
-local function get_cpu_name()
-    if sys_cpu_name then return sys_cpu_name end
-    local file = io.open('/proc/cpuinfo', 'r')
-    if file then
-        for line in file:lines() do
-            local name = line:match('model name%s+:%s+(.*)')
-            if name then
-                -- Lược bỏ các ký tự thừa (R), (TM) để hiển thị tên gọn hơn
-                name = name:gsub('%(R%)', ''):gsub('%(TM%)', ''):gsub(' CPU .*', '')
-                sys_cpu_name = name:match('^%s*(.-)%s*$')
-                break
-            end
-        end
-        file:close()
-    end
-    return sys_cpu_name or "Unknown CPU"
-end
-
-local sys_gpu_name = nil
-local function get_gpu_name()
-    if sys_gpu_name then return sys_gpu_name end
-    local handle = io.popen('nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null')
-    if handle then
-        local name = handle:read('*l')
-        handle:close()
-        if name and name ~= "" then
-            sys_gpu_name = name:gsub('NVIDIA GeForce ', '')
-        end
-    end
-    return sys_gpu_name or "Unknown GPU"
-end
-
-local sys_cpu_name = nil
-local function get_cpu_name()
-    if sys_cpu_name then return sys_cpu_name end
-    local file = io.open('/proc/cpuinfo', 'r')
-    if file then
-        for line in file:lines() do
-            local name = line:match('model name%s+:%s+(.*)')
-            if name then
-                name = name:gsub('%(R%)', ''):gsub('%(TM%)', ''):gsub(' CPU .*', '')
-                sys_cpu_name = name:match('^%s*(.-)%s*$')
-                break
-            end
-        end
-        file:close()
-    end
-    return sys_cpu_name or "Unknown CPU"
-end
-
-local sys_gpu_name = nil
-local function get_gpu_name()
-    if sys_gpu_name then return sys_gpu_name end
-    local handle = io.popen('nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null')
-    if handle then
-        local name = handle:read('*l')
-        handle:close()
-        if name and name ~= "" then
-            sys_gpu_name = name:gsub('NVIDIA GeForce ', '')
-        end
-    end
-    return sys_gpu_name or "Unknown GPU"
-end
-
 local function draw_system(cr, width, height)
     card(cr, 10, 8, width - 20, height - 18, 26)
     text(cr, 32, 41, 'Hệ thống', 16, C.white, true, 'left', 'Inter')
     text(cr, width - 32, 41, conky_value('${uptime}'), 12.0, C.sub, true, 'right')
 
     local cpu = number(conky_value('${cpu}'))
-    local cpu_temp = celsius_from_thermal()
+    local cpu_temp = cpu_temperature()
     local cpu_sub = get_cpu_name() .. (cpu_temp and ('  •  ' .. cpu_temp .. '°C') or '')
     text(cr, 32, 69, 'CPU', 14.0, C.sub, true)
     text(cr, width - 32, 69, string.format('%.0f%%', cpu), 14.0, C.white, true, 'right')
@@ -356,7 +457,6 @@ local function read_clock_theme()
 end
 
 local THEMES = {
-    -- 13 màu gốc
     cyan       = { glow = { 0.20, 0.80, 1.00 }, bot = { 0.60, 0.90, 1.00 }, bar = { 0.30, 0.85, 1.00 } },
     blue       = { glow = { 0.25, 0.50, 1.00 }, bot = { 0.60, 0.75, 1.00 }, bar = { 0.40, 0.60, 1.00 } },
     teal       = { glow = { 0.10, 0.85, 0.80 }, bot = { 0.55, 0.95, 0.90 }, bar = { 0.30, 0.90, 0.85 } },
@@ -371,7 +471,6 @@ local THEMES = {
     lavender   = { glow = { 0.65, 0.60, 1.00 }, bot = { 0.85, 0.80, 1.00 }, bar = { 0.75, 0.70, 1.00 } },
     white      = { glow = { 1.00, 1.00, 1.00 }, bot = { 0.80, 0.80, 0.80 }, bar = { 1.00, 1.00, 1.00 } },
 
-    -- 26 màu mới mở rộng
     magenta    = { glow = { 1.00, 0.00, 1.00 }, bot = { 1.00, 0.30, 1.00 }, bar = { 1.00, 0.40, 1.00 } },
     crimson    = { glow = { 0.86, 0.08, 0.24 }, bot = { 0.90, 0.20, 0.30 }, bar = { 0.85, 0.15, 0.25 } },
     coral      = { glow = { 1.00, 0.50, 0.31 }, bot = { 1.00, 0.60, 0.40 }, bar = { 1.00, 0.55, 0.35 } },
