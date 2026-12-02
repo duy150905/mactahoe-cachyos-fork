@@ -145,7 +145,7 @@ if [ "$DRY" -eq 0 ]; then
     done
 fi
 
-DIND_UUID="Dind@adfoxtheme.github.io"
+DIND_UUID="Dind@duy150905.github.io"
 if [ -d "$DATA/dind/$DIND_UUID" ]; then
     info "Cài extension Dind"
     act mkdir -p "$HOME/.local/share/gnome-shell/extensions"

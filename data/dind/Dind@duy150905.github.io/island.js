@@ -62,6 +62,7 @@ export class Island {
         this._hMax = 216;
         this._signals = [];
         this._baseText = 'Dind Island';
+        this._notice = null;
         this._showingLyric = false;
         this._lyricTickId = 0;
         this._lyricTicks = 0;
@@ -350,7 +351,7 @@ export class Island {
     _applyCollapsedText(resize) {
         let text = this._baseText;
         let lyric = false;
-        if (this._settings.get_boolean('music-wide')) {
+        if (!this._notice && this._settings.get_boolean('music-wide')) {
             const tab = this._tabs?.find(t => typeof t.collapsedLyric === 'function');
             const line = tab?.collapsedLyric();
             if (line) {
@@ -547,6 +548,11 @@ export class Island {
             artUrl = meta.artUrl;
             paused = player.status !== 'Playing';
         }
+        if (this._notice) {
+            text = this._notice;
+            artUrl = '';
+            paused = false;
+        }
 
         this._baseText = text;
         this._cLabel.opacity = paused ? 150 : 255;
@@ -556,6 +562,12 @@ export class Island {
         if (this._expanded)
             this._tabs[this._tabIndex].refresh();
         this._resizeCollapsed();
+    }
+
+    /// Hiện một dòng thông báo tạm trên đảo thu nhỏ; truyền null để quay về bình thường.
+    setNotice(text) {
+        this._notice = text;
+        this.refresh();
     }
 
     _setCollapsedArt(url) {

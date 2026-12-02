@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -83,8 +84,6 @@ WIDGETS = {
 }
 STACK_ORDER = ("weather", "system", "lunar", "rest")
 
-# Các tab ở thanh bên trái của cửa sổ quản lý: (id, nhãn, tên icon).
-# Muốn thêm tab mới: thêm một dòng vào đây rồi viết hàm WidgetManager.build_page_<id>().
 SIDEBAR_PAGES = (
     ("widgets", "Quản lý widget", "view-grid-symbolic"),
     ("extensions", "Gnome Extension", "application-x-addon-symbolic"),
@@ -94,7 +93,7 @@ EXTENSION_DIRS = (
     HOME / ".local" / "share" / "gnome-shell" / "extensions",
     Path("/usr/share/gnome-shell/extensions"),
 )
-DIND_UUID = "Dind@adfoxtheme.github.io"
+DIND_UUID = "Dind@duy150905.github.io"
 DIND_SCHEMA = "org.gnome.shell.extensions.dind"
 DIND_NUMBER_OPTIONS = (
     ("expanded-width", "Chiều rộng khi phóng to", "px", 320, 800, 10),
@@ -371,6 +370,43 @@ def start_selected(settings: dict | None = None) -> None:
         print("\n".join(errors), file=sys.stderr)
 
 
+def display_ready() -> bool:
+    display = os.environ.get("DISPLAY", "")
+    if not display.startswith(":"):
+        return False
+    number = display[1:].split(".")[0]
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.connect(f"/tmp/.X11-unix/X{number}")
+        return True
+    except OSError:
+        return False
+    finally:
+        sock.close()
+
+
+def wait_for_display(timeout: float = 60) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if display_ready():
+            return True
+        time.sleep(1)
+    return False
+
+
+BOOT_SETTLE_SECONDS = 0
+
+
+def boot_start() -> None:
+    settings = load_settings()
+    if not selected_widgets(settings):
+        return
+    if not wait_for_display():
+        print("Không thấy màn hình X sau 60 giây.", file=sys.stderr)
+    time.sleep(BOOT_SETTLE_SECONDS)
+    start_selected(settings)
+
+
 def stop_all() -> None:
     for widget_id in WIDGETS:
         stop_widget(widget_id)
@@ -563,6 +599,9 @@ def run_command(command: str, args: list[str] | None = None) -> int:
     if command == "start":
         start_selected()
         print("Đã bật các widget được chọn.")
+    elif command == "boot":
+        boot_start()
+        print("Đã bật các widget được chọn (chế độ khởi động).")
     elif command == "stop":
         stop_all()
         print("Đã tắt widget MacTahoe.")
@@ -574,10 +613,10 @@ def run_command(command: str, args: list[str] | None = None) -> int:
     elif command == "gui":
         return -1
     elif command in ("--help", "-h"):
-        print("Cách dùng: mactahoe-widgets [gui|start|stop|restart|status|color [màu]]")
+        print("Cách dùng: mactahoe-widgets [gui|start|boot|stop|restart|status|color [màu]]")
         return 0
     else:
-        print("Cách dùng: mactahoe-widgets [gui|start|stop|restart|status|color [màu]]", file=sys.stderr)
+        print("Cách dùng: mactahoe-widgets [gui|start|boot|stop|restart|status|color [màu]]", file=sys.stderr)
         return 2
     return 0
 

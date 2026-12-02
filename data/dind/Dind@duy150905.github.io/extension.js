@@ -1,3 +1,4 @@
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -7,6 +8,13 @@ import { MprisManager } from './mpris.js';
 import { LyricsProvider, ArtCache } from './media.js';
 
 const BMS_UUID = 'blur-my-shell@aunetx';
+
+// Kiểm tra widget lúc vừa vào Desktop (đơn vị: ms, tính từ lúc đảo bắt đầu chạy)
+const CHECK_RESTART_AT_MS = 3000;
+const CHECK_TOTAL_MS = 5000;
+const CHECK_DONE_SHOW_MS = 3000;
+const CHECK_TEXT = 'Đang kiểm tra tiến trình Mactahoe Widget...';
+const CHECK_DONE_TEXT = '✔ Đã kiểm tra xong các tiến trình';
 
 export default class DindExtension extends Extension {
     enable() {
@@ -36,13 +44,17 @@ export default class DindExtension extends Extension {
         );
 
         this._startId = 0;
+        this._checkIds = [];
+        const atLogin = Main.layoutManager._startingUp;
         const start = () => {
             this._startId = 0;
             this._island?.start();
             this._mpris?.start();
             this._syncBlur();
+            if (atLogin)
+                this._checkWidgets();
         };
-        if (Main.layoutManager._startingUp) {
+        if (atLogin) {
             this._startupSignal = Main.layoutManager.connect('startup-complete', () => {
                 Main.layoutManager.disconnect(this._startupSignal);
                 this._startupSignal = 0;
@@ -58,6 +70,7 @@ export default class DindExtension extends Extension {
 
     disable() {
         ++this._blurToken;
+        this._clearCheck();
         if (this._startId)
             GLib.source_remove(this._startId);
         this._startId = 0;
@@ -81,6 +94,40 @@ export default class DindExtension extends Extension {
         this._art?.destroy();
         this._art = null;
         this._settings = null;
+    }
+
+    _later(ms, callback) {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            this._checkIds = this._checkIds.filter(item => item !== id);
+            callback();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._checkIds.push(id);
+    }
+
+    _clearCheck() {
+        this._checkIds?.forEach(id => GLib.source_remove(id));
+        this._checkIds = [];
+    }
+
+    /// Chỉ chạy một lần lúc vào Desktop: hiện thông báo, khởi động lại conky một lần.
+    _checkWidgets() {
+        const script = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'mactahoe-widgets']);
+        if (!GLib.file_test(script, GLib.FileTest.IS_EXECUTABLE))
+            return;
+
+        this._island?.setNotice(CHECK_TEXT);
+        this._later(CHECK_RESTART_AT_MS, () => {
+            try {
+                Gio.Subprocess.new([script, 'restart'], Gio.SubprocessFlags.NONE);
+            } catch (e) {
+                console.warn(`[Dind] không chạy được mactahoe-widgets restart: ${e.message}`);
+            }
+        });
+        this._later(CHECK_TOTAL_MS, () => {
+            this._island?.setNotice(CHECK_DONE_TEXT);
+            this._later(CHECK_DONE_SHOW_MS, () => this._island?.setNotice(null));
+        });
     }
 
     /// Gắn/gỡ blur tuỳ theo Blur My Shell có đang chạy hay không.

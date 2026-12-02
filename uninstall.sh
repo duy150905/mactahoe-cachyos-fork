@@ -114,9 +114,9 @@ fi
 
 info "Gỡ extension Dind"
 if command -v gnome-extensions >/dev/null 2>&1; then
-    act gnome-extensions disable "Dind@adfoxtheme.github.io" 2>/dev/null || true
+    act gnome-extensions disable "Dind@duy150905.github.io" 2>/dev/null || true
 fi
-act rm -rf -- "$HOME/.local/share/gnome-shell/extensions/Dind@adfoxtheme.github.io"
+act rm -rf -- "$HOME/.local/share/gnome-shell/extensions/Dind@duy150905.github.io"
 [ "$DRY" -eq 1 ] || dconf reset -f /org/gnome/shell/extensions/dind/ 2>/dev/null || true
 
 info "Xóa file đã cài"
