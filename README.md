@@ -1,4 +1,6 @@
-
+<p align="center">
+  <img src="preview/mactahoe-big.png" alt="Hình ảnh giao diện Mactahoe đầy đủ" width="800" />
+</p>
 
 # MacTahoe cho CachyOS
 
