@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="preview/mactahoe-big.png" alt="Hình ảnh giao diện Mactahoe đầy đủ" width="800" />
+</p>
+
 # MacTahoe for CachyOS
 
 An installer to build a macOS Tahoe-style interface on GNOME (CachyOS/Arch): GTK theme, cursors, extensions, Conky widgets, and GNOME settings. One command to install, one command to uninstall.
