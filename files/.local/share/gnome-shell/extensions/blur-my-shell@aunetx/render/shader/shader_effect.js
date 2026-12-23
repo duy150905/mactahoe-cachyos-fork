@@ -4,6 +4,7 @@ import GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import { getEffectBounds } from '../effect_bounds.js';
 import { get_view_framebuffer } from '../backdrop/painted_view.js';
+import { addRectangle, setPaintOpacity } from '../paint_nodes.js';
 import {
     getTextureCapacity,
     largestViewSize,
@@ -19,6 +20,13 @@ export const SurfaceShaderEffect = GObject.registerClass({
         super._init();
         this.target = null;
         this.sourceValid = false;
+        this.fusedInto = null;
+    }
+
+    /// A blur drawn right before this effect can draw it in its own last pass instead.
+    setFusedInto(blur) {
+        this.fusedInto = blur;
+        this.releaseTargets();
     }
 
     ensureTarget(context, bounds, scale) {
@@ -28,7 +36,7 @@ export const SurfaceShaderEffect = GObject.registerClass({
         const current = this.target !== null && this.target.context === context ? this.target : null;
         if (current === null) {
             this.createTarget(context, usedWidth, usedHeight);
-        } else if (!textureFits(usedWidth, current.width) || !textureFits(usedHeight, current.height)) {
+        } else if (!textureFits(current, usedWidth, usedHeight, current.width, current.height)) {
             const limit = largestViewSize();
             this.createTarget(context,
                 getTextureCapacity(usedWidth, current.width, limit.width),
@@ -80,16 +88,7 @@ export const SurfaceShaderEffect = GObject.registerClass({
     }
 
     get_pipeline() {
-        return this.target?.pipeline ?? null;
-    }
-
-    set_surface_uniform(name, value, integral) {
-        const pipeline = this.get_pipeline();
-        const location = pipeline.get_uniform_location(name);
-        if (integral)
-            pipeline.set_uniform_1i(location, Math.trunc(value));
-        else
-            pipeline.set_uniform_1f(location, value);
+        return this.target.pipeline;
     }
 
     syncGeometry(actor) {
@@ -115,6 +114,10 @@ export const SurfaceShaderEffect = GObject.registerClass({
 
     vfunc_paint(node, paintContext, flags) {
         const actor = this.get_actor();
+        if (this.fusedInto) {
+            node.add_child(new Clutter.ActorNode(actor, -1));
+            return;
+        }
         if (flags & Clutter.EffectPaintFlags.BYPASS_EFFECT || actor.width <= 0 || actor.height <= 0) {
             node.add_child(new Clutter.ActorNode(actor, -1));
             this.sourceValid = false;
@@ -140,7 +143,8 @@ export const SurfaceShaderEffect = GObject.registerClass({
             layer.set_name('BmsShader input');
             layer.add_child(new Clutter.ActorNode(actor, 255));
             node.add_child(layer);
-            this.sourceValid = true;
+            // a clone draws its own capture, which can't stand for the actor in a later paint
+            this.sourceValid = !actor.is_in_clone_paint();
         }
         this.vfunc_paint_target(node, paintContext);
     }
@@ -163,24 +167,21 @@ export const SurfaceShaderEffect = GObject.registerClass({
             this.target.originX = this.target.x;
             this.target.originY = this.target.y;
         }
-        const actor = this.get_actor();
-        const opacity = actor.get_paint_opacity() / 255;
-        const color = new Cogl.Color();
-        color.init_from_4f(opacity, opacity, opacity, opacity);
-        this.target.pipeline.set_color(color);
+        setPaintOpacity(this.target.pipeline, this.get_actor().get_paint_opacity() / 255);
         const output = new Clutter.PipelineNode(this.target.pipeline);
         output.set_name('BmsShader output');
-        output.add_rectangle(new Clutter.ActorBox({
-            x1: this.target.x, y1: this.target.y,
-            x2: this.target.x + this.target.logicalWidth,
-            y2: this.target.y + this.target.logicalHeight,
-        }));
+        addRectangle(output, this.target.x, this.target.y,
+            this.target.logicalWidth, this.target.logicalHeight);
         node.add_child(output);
     }
 
-    vfunc_set_actor(actor) {
+    releaseTargets() {
         this.target = null;
         this.sourceValid = false;
+    }
+
+    vfunc_set_actor(actor) {
+        this.releaseTargets();
         super.vfunc_set_actor(actor);
     }
 });

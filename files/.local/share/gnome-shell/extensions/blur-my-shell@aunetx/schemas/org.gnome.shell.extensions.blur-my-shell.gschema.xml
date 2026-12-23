@@ -28,6 +28,178 @@
                                 }>
                             }>
                         ]>
+                    },
+                    'pipeline_default_light': {
+                        'name': <'Default (Light mode)'>,
+                        'effects': <[
+                            <{
+                                'type': <'dual_kawase_blur'>,
+                                'id': <'effect_default_light_blur'>,
+                                'params': <{
+                                    'unscaled_radius': <30>,
+                                    'brightness': <1>
+                                }>
+                            }>,
+                            <{
+                                'type': <'color'>,
+                                'id': <'effect_default_light_color'>,
+                                'params': <{
+                                    'color': <(1.0, 1.0, 1.0, 0.5)>,
+                                    'blend_mode': <0>
+                                }>
+                            }>
+                        ]>
+                    },
+                    'pipeline_dock': {
+                        'name': <'Dock'>,
+                        'effects': <[
+                            <{
+                                'type': <'dual_kawase_blur'>,
+                                'id': <'effect_dock_blur'>,
+                                'params': <{
+                                    'unscaled_radius': <30>,
+                                    'brightness': <0.6>
+                                }>
+                            }>,
+                            <{
+                                'type': <'color'>,
+                                'id': <'effect_dock_color'>,
+                                'params': <{
+                                    'color': <(0.12, 0.12, 0.13, 0.5)>
+                                }>
+                            }>
+                        ]>
+                    },
+                    'pipeline_dock_light': {
+                        'name': <'Dock (Light mode)'>,
+                        'effects': <[
+                            <{
+                                'type': <'dual_kawase_blur'>,
+                                'id': <'effect_dock_light_blur'>,
+                                'params': <{
+                                    'unscaled_radius': <30>,
+                                    'brightness': <1>
+                                }>
+                            }>,
+                            <{
+                                'type': <'color'>,
+                                'id': <'effect_dock_light_color'>,
+                                'params': <{
+                                    'color': <(1.0, 1.0, 1.0, 0.65)>
+                                }>
+                            }>
+                        ]>
+                    },
+                    'pipeline_backdrop': {
+                        'name': <'Backdrop'>,
+                        'effects': <[
+                            <{
+                                'type': <'dual_kawase_blur'>,
+                                'id': <'effect_backdrop_blur'>,
+                                'params': <{
+                                    'unscaled_radius': <30>,
+                                    'brightness': <1>
+                                }>
+                            }>
+                        ]>
+                    },
+                    'pipeline_liquid_glass': {
+                        'name': <'Liquid Glass'>,
+                        'effects': <[
+                            <{
+                                'type': <'luminosity'>,
+                                'id': <'effect_liquid_glass_luminosity'>,
+                                'params': <{
+                                    'saturation_multiplicator': <1.1>
+                                }>
+                            }>,
+                            <{
+                                'type': <'refraction'>,
+                                'id': <'effect_liquid_glass_refraction'>,
+                                'params': <{
+                                    'tint': <0>
+                                }>
+                            }>,
+                            <{
+                                'type': <'noise'>,
+                                'id': <'effect_liquid_glass_noise'>,
+                                'params': <{
+                                    'noise': <0.1>
+                                }>
+                            }>
+                        ]>
+                    },
+                    'pipeline_vapor_glass': {
+                        'name': <'Vapor Glass'>,
+                        'effects': <[
+                            <{
+                                'type': <'luminosity'>,
+                                'id': <'effect_vapor_glass_luminosity'>,
+                                'params': <{
+                                    'saturation_multiplicator': <1.1>
+                                }>
+                            }>,
+                            <{
+                                'type': <'wave'>,
+                                'id': <'effect_vapor_glass_wave'>
+                            }>,
+                            <{
+                                'type': <'refraction'>,
+                                'id': <'effect_vapor_glass_refraction'>,
+                                'params': <{
+                                    'tint': <0>
+                                }>
+                            }>,
+                            <{
+                                'type': <'noise'>,
+                                'id': <'effect_vapor_glass_noise'>,
+                                'params': <{
+                                    'noise': <0.1>
+                                }>
+                            }>
+                        ]>
+                    },
+                    'pipeline_classic_light_background': {
+                        'name': <'Classic Light Background'>,
+                        'effects': <[
+                            <{
+                                'type': <'dual_kawase_blur'>,
+                                'id': <'effect_classic_light_blur'>,
+                                'params': <{
+                                    'unscaled_radius': <30>,
+                                    'brightness': <0.6>
+                                }>
+                            }>,
+                            <{
+                                'type': <'color'>,
+                                'id': <'effect_classic_light_color'>,
+                                'params': <{
+                                    'color': <(1.0, 1.0, 1.0, 0.25)>,
+                                    'blend_mode': <17>
+                                }>
+                            }>
+                        ]>
+                    },
+                    'pipeline_classic_dark_background': {
+                        'name': <'Classic Dark Background'>,
+                        'effects': <[
+                            <{
+                                'type': <'dual_kawase_blur'>,
+                                'id': <'effect_classic_dark_blur'>,
+                                'params': <{
+                                    'unscaled_radius': <30>,
+                                    'brightness': <0.6>
+                                }>
+                            }>,
+                            <{
+                                'type': <'color'>,
+                                'id': <'effect_classic_dark_color'>,
+                                'params': <{
+                                    'color': <(0.4, 0.4, 0.4, 0.35)>,
+                                    'blend_mode': <17>
+                                }>
+                            }>
+                        ]>
                     }
                 }
             ]]></default>
@@ -48,6 +220,10 @@
             <default>false</default>
             <summary>Boolean, set to true to activate debug mode (more verbose journalctl logs)</summary>
         </key>
+        <key type="b" name="power-saver">
+            <default>true</default>
+            <summary>Whether to disable blur effects in Power Saver mode</summary>
+        </key>
 
         <child name='overview' schema='org.gnome.shell.extensions.blur-my-shell.overview'></child>
         <child name='appfolder' schema='org.gnome.shell.extensions.blur-my-shell.appfolder'></child>
@@ -59,7 +235,6 @@
         <child name='window-list' schema='org.gnome.shell.extensions.blur-my-shell.window-list'></child>
         <child name='coverflow-alt-tab' schema='org.gnome.shell.extensions.blur-my-shell.coverflow-alt-tab'></child>
         <child name='popup' schema='org.gnome.shell.extensions.blur-my-shell.popup'></child>
-        <child name='hidetopbar' schema='org.gnome.shell.extensions.blur-my-shell.hidetopbar'></child>
         <child name='dash-to-panel' schema='org.gnome.shell.extensions.blur-my-shell.dash-to-panel'></child>
     </schema>
 
@@ -76,10 +251,35 @@
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
         </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the Overview pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
+        </key>
+        <!-- OVERRIDE OVERVIEW COMPONENT STYLE -->
+        <key type="b" name="override-overview-component-style">
+            <default>true</default>
+            <summary>Whether to style overview components with the selected style</summary>
+        </key>
         <!-- STYLE COMPONENTS -->
         <key type="i" name="style-components">
-            <default>4</default>
-            <summary>Enum to select the style of the components in overview (0 not styled, 1 light, 2 dark, 3 transparent, 4 automatic)</summary>
+            <default>3</default>
+            <summary>Enum to select the style of the components in overview (0 light, 1 dark, 2 transparent, 3 automatic)</summary>
+        </key>
+        <!-- WORKSPACE CORNER RADIUS -->
+        <key type="i" name="workspace-corner-radius">
+            <default>30</default>
+            <summary>Radius for the corner rounding of the workspaces in the overview</summary>
         </key>
     </schema>
 
@@ -96,6 +296,21 @@
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
         </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the appfolder pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
+        </key>
         <!-- CUSTOMIZE -->
         <key type="b" name="customize">
             <default>false</default>
@@ -111,10 +326,24 @@
             <default>0.6</default>
             <summary>Deprecated, only read for migration: Brightness to use for the blur effect</summary>
         </key>
+        <!-- OVERRIDE BACKGROUND -->
+        <key type="b" name="override-background">
+            <default>true</default>
+            <summary>Boolean, whether to override the appfolder dialog background</summary>
+        </key>
         <!-- STYLE DIALOGS -->
         <key type="i" name="style-dialogs">
-            <default>4</default>
-            <summary>Enum to select the style of the appfolder dialogs (0 not styled, 1 transparent, 2 light, 3 dark, 4 automatic)</summary>
+            <default>2</default>
+            <summary>Enum to select the style of the appfolder dialogs (0 light, 1 dark, 2 automatic)</summary>
+        </key>
+        <!-- BLUR BEHIND FOLDERS -->
+        <key type="b" name="blur-behind-folders">
+            <default>false</default>
+            <summary>Boolean, whether to blur the app grid behind an open folder</summary>
+        </key>
+        <key type="s" name="pipeline-backdrop">
+            <default>"pipeline_backdrop"</default>
+            <summary>Pipeline used to blur the screen behind an open app folder</summary>
         </key>
     </schema>
 
@@ -130,6 +359,21 @@
         <key type="s" name="pipeline">
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
+        </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the panel pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
         </key>
         <!-- CUSTOMIZE -->
         <key type="b" name="customize">
@@ -156,6 +400,11 @@
             <range min="0" max="3"/>
             <summary>Corners to round (0 all, 1 top, 2 bottom, 3 none)</summary>
         </key>
+        <!-- NO CORNER ON PROXIMITY -->
+        <key type="b" name="no-corner-on-proximity">
+            <default>false</default>
+            <summary>Boolean, whether to only round panel corners when a window is not near the panel</summary>
+        </key>
         <!-- STATIC BLUR -->
         <key type="b" name="static-blur">
             <default>true</default>
@@ -171,10 +420,20 @@
             <default>false</default>
             <summary>Boolean, whether or not to force the panel to have light text, useful when using light theme</summary>
         </key>
+        <!-- MATCH THEME IN OVERVIEW -->
+        <key type="b" name="match-theme-in-overview">
+            <default>false</default>
+            <summary>Boolean, whether to keep panel text and icons matched to the system theme in overview</summary>
+        </key>
         <!-- OVERRIDE BACKGROUND -->
         <key type="b" name="override-background">
             <default>true</default>
             <summary>Boolean, whether to override the background or not</summary>
+        </key>
+        <!-- CONTRAST PANEL -->
+        <key type="b" name="contrast-panel">
+            <default>false</default>
+            <summary>Whether to use contrasted styling for panel elements</summary>
         </key>
         <!-- STYLE PANEL -->
         <key type="i" name="style-panel">
@@ -189,7 +448,8 @@
         <!-- OVERRIDE BACKGROUND DYNAMICALLY MODE -->
         <key type="i" name="override-background-dynamically-mode">
             <default>1</default>
-            <summary>Enum to select the override mode (0 Blur on Window Proximity, 1 Background on Window Proximity). Requires "override-background-dynamically" to be enabled.</summary>
+            <range min="0" max="2"/>
+            <summary>Enum to select the override mode (0 Blur on Window Proximity, 1 Background on Window Proximity, 2 Transparent, Background on Window Proximity). Requires "override-background-dynamically" to be enabled.</summary>
         </key>
         <!-- GRADIENT PANEL -->
         <key type="b" name="gradient-panel">
@@ -213,8 +473,23 @@
         </key>
         <!-- PIPELINE -->
         <key type="s" name="pipeline">
-            <default>"pipeline_default"</default>
+            <default>"pipeline_dock"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
+        </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the dash pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_dock_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_dock"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
         </key>
         <!-- CUSTOMIZE -->
         <key type="b" name="customize">
@@ -241,10 +516,14 @@
             <default>true</default>
             <summary>Boolean, whether to override the background or not</summary>
         </key>
+        <key type="b" name="show-border">
+            <default>true</default>
+            <summary>Show a border around the dash when overriding its background</summary>
+        </key>
         <!-- STYLE DASH TO DOCK -->
         <key type="i" name="style-dash-to-dock">
-            <default>3</default>
-            <summary>Enum to select the style of dash to dock (0 transparent, 1 light, 2 dark, 3 automatic)</summary>
+            <default>2</default>
+            <summary>Enum to select the style of dash to dock (0 light, 1 dark, 2 automatic)</summary>
         </key>
         <!-- UNBLUR IN OVERVIEW -->
         <key type="b" name="unblur-in-overview">
@@ -265,6 +544,21 @@
         <key type="s" name="pipeline">
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
+        </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the applications pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
         </key>
         <!-- STATIC BLUR -->
         <key type="b" name="static-blur">
@@ -321,6 +615,16 @@
             <default>false</default>
             <summary>Whether or not to unblur applications when they are fullscreen</summary>
         </key>
+        <!-- BLUR MENUS -->
+        <key type="b" name="blur-menus">
+            <default>false</default>
+            <summary>Whether or not to blur the menus of applications, like GTK popovers</summary>
+        </key>
+        <!-- MENU CORNER RADIUS -->
+        <key type="i" name="menu-corner-radius">
+            <default>15</default>
+            <summary>Corner radius of the blur of application menus, for edge effects like refraction</summary>
+        </key>
         <!-- ENABLE ALL -->
         <key type="b" name="enable-all">
             <default>false</default>
@@ -351,6 +655,21 @@
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
         </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the screenshot pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
+        </key>
     </schema>
 
     <!-- LOCKSCREEN -->
@@ -366,6 +685,21 @@
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
         </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the lockscreen pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
+        </key>
     </schema>
 
     <!-- WINDOW LIST -->
@@ -380,6 +714,21 @@
         <key type="s" name="pipeline">
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
+        </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the window list pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
         </key>
         <!-- CUSTOMIZE -->
         <key type="b" name="customize">
@@ -411,6 +760,21 @@
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
         </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the Coverflow Alt-Tab pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
+        </key>
     </schema>
 
     <!-- POPUP -->
@@ -431,6 +795,21 @@
             <default>"pipeline_default"</default>
             <summary>String, the name of the pipeline to use. It must exist, else "pipeline_default" will be used</summary>
         </key>
+        <!-- PIPELINE AUTO MODE -->
+        <key type="b" name="pipeline-auto-mode">
+            <default>true</default>
+            <summary>Whether to select the popup pipeline based on the system color scheme</summary>
+        </key>
+        <!-- PIPELINE (LIGHT MODE) -->
+        <key type="s" name="pipeline-light">
+            <default>"pipeline_default_light"</default>
+            <summary>Pipeline to use for the light system color scheme</summary>
+        </key>
+        <!-- PIPELINE (DARK MODE) -->
+        <key type="s" name="pipeline-dark">
+            <default>"pipeline_default"</default>
+            <summary>Pipeline to use for the dark system color scheme</summary>
+        </key>
         <!-- SIGMA -->
         <key type="i" name="sigma">
             <default>30</default>
@@ -440,6 +819,10 @@
         <key type="d" name="brightness">
             <default>0.6</default>
             <summary>Deprecated, only read for migration: Brightness to use for the blur effect</summary>
+        </key>
+        <key type="b" name="override-corner-radii">
+            <default>false</default>
+            <summary>Use custom popup corner radii instead of following the Shell theme</summary>
         </key>
         <!-- CORNER RADIUS -->
         <key type="i" name="corner-radius">
@@ -466,9 +849,14 @@
             <default>36</default>
             <summary>Radius for quick settings corner rounding</summary>
         </key>
+        <!-- SCREENSHOT CORNER RADIUS -->
+        <key type="i" name="screenshot-corner-radius">
+            <default>32</default>
+            <summary>Radius for the screenshot panel corner rounding</summary>
+        </key>
         <!-- QUICK SETTINGS SUBMENU CORNER RADIUS -->
         <key type="i" name="submenu-corner-radius">
-            <default>36</default>
+            <default>24</default>
             <summary>Radius for quick settings submenu corner rounding</summary>
         </key>
         <!-- CALENDAR CORNER RADIUS -->
@@ -478,7 +866,7 @@
         </key>
         <!-- NOTIFICATION CORNER RADIUS -->
         <key type="i" name="notification-corner-radius">
-            <default>18</default>
+            <default>16</default>
             <summary>Radius for notification corner rounding</summary>
         </key>
         <!-- SWITCHER CORNER RADIUS (keep the existing key for saved settings) -->
@@ -493,7 +881,8 @@
         </key>
         <!-- WINDOW RESIZE POPUP CORNER RADIUS -->
         <key type="i" name="resize-popup-corner-radius">
-            <default>12</default>
+            <!-- The Shell uses a large radius to make a pill at any label size. -->
+            <default>999</default>
             <summary>Radius for window resize popup corner rounding</summary>
         </key>
         <!-- DIALOG CORNER RADIUS -->
@@ -516,20 +905,87 @@
             <default>false</default>
             <summary>Boolean, whether to preserve the shell theme's popup control styling</summary>
         </key>
+        <key type="b" name="show-border">
+            <default>true</default>
+            <summary>Show borders around popups when overriding their background</summary>
+        </key>
+        <key type="b" name="show-shadow">
+            <default>true</default>
+            <summary>Show shadows around popups when overriding their background</summary>
+        </key>
         <!-- STYLE POPUP -->
         <key type="i" name="style-popup">
-            <default>3</default>
-            <summary>Enum to select the style of popup surfaces (0 transparent, 1 light, 2 dark, 3 automatic)</summary>
+            <default>2</default>
+            <summary>Enum to select the style of popup surfaces (0 light, 1 dark, 2 automatic)</summary>
         </key>
-    </schema>
-
-    <!-- HIDETOPBAR -->
-    <schema id="org.gnome.shell.extensions.blur-my-shell.hidetopbar"
-        path="/org/gnome/shell/extensions/blur-my-shell/hidetopbar/">
-        <!-- COMPATIBILITY -->
-        <key type="b" name="compatibility">
-            <default>false</default>
-            <summary>Boolean, whether to try compatibility with hidetopbar@mathieu.bidon.ca or not</summary>
+        <!-- BLUR BEHIND DIALOGS -->
+        <key type="b" name="blur-behind-dialogs">
+            <default>true</default>
+            <summary>Boolean, whether to blur the dimmed screen behind modal dialogs</summary>
+        </key>
+        <key type="s" name="pipeline-dialog-backdrop">
+            <default>'pipeline_backdrop'</default>
+            <summary>Pipeline used to blur behind modal dialogs</summary>
+        </key>
+        <!-- BLUR MENUS -->
+        <key type="b" name="blur-menus">
+            <default>true</default>
+            <summary>Boolean, whether to blur menus</summary>
+        </key>
+        <!-- BLUR CANDIDATES -->
+        <key type="b" name="blur-candidates">
+            <default>true</default>
+            <summary>Boolean, whether to blur input method candidates</summary>
+        </key>
+        <!-- BLUR QUICK SETTINGS -->
+        <key type="b" name="blur-quick-settings">
+            <default>true</default>
+            <summary>Boolean, whether to blur quick settings</summary>
+        </key>
+        <!-- BLUR SUBMENUS -->
+        <key type="b" name="blur-submenus">
+            <default>true</default>
+            <summary>Boolean, whether to blur quick settings submenus</summary>
+        </key>
+        <!-- BLUR SCREENSHOT -->
+        <key type="b" name="blur-screenshot">
+            <default>true</default>
+            <summary>Boolean, whether to blur the screenshot panel</summary>
+        </key>
+        <!-- BLUR CALENDAR -->
+        <key type="b" name="blur-calendar">
+            <default>true</default>
+            <summary>Boolean, whether to blur calendar and notification center</summary>
+        </key>
+        <!-- BLUR NOTIFICATIONS -->
+        <key type="b" name="blur-notifications">
+            <default>true</default>
+            <summary>Boolean, whether to blur notifications</summary>
+        </key>
+        <!-- BLUR SWITCHERS -->
+        <key type="b" name="blur-switchers">
+            <default>true</default>
+            <summary>Boolean, whether to blur window and workspace switchers</summary>
+        </key>
+        <!-- BLUR OSDS -->
+        <key type="b" name="blur-osds">
+            <default>true</default>
+            <summary>Boolean, whether to blur volume and brightness</summary>
+        </key>
+        <!-- BLUR RESIZE POPUPS -->
+        <key type="b" name="blur-resize-popups">
+            <default>true</default>
+            <summary>Boolean, whether to blur window resize hints</summary>
+        </key>
+        <!-- BLUR DIALOGS -->
+        <key type="b" name="blur-dialogs">
+            <default>true</default>
+            <summary>Boolean, whether to blur dialogs</summary>
+        </key>
+        <!-- BLUR KEYBOARD -->
+        <key type="b" name="blur-keyboard">
+            <default>true</default>
+            <summary>Boolean, whether to blur the on-screen keyboard</summary>
         </key>
     </schema>
 

@@ -1,3 +1,5 @@
+import { is_allocated } from '../../conveniences/utils.js';
+
 const captures = new Set();
 
 export function registerBackdrop(capture) {
@@ -16,11 +18,16 @@ function overlaps(a, b) {
 }
 
 export function queueBackdropRedraw(actor) {
+    if (!actor?.mapped || !is_allocated(actor)) {
+        actor?.queue_redraw();
+        return;
+    }
+
     const affected = [{ actor, bounds: actor.get_transformed_extents() }];
     const candidates = new Map();
     for (const capture of captures) {
         const other = capture.get_actor();
-        if (other !== actor && other?.mapped)
+        if (other !== actor && other?.mapped && is_allocated(other))
             candidates.set(other, other.get_transformed_extents());
     }
 

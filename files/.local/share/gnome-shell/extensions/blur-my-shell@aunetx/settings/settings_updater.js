@@ -1,7 +1,14 @@
 import { Settings } from './settings.js';
-import { KEYS, DEPRECATED_KEYS } from './keys.js';
+import { KEYS, DEPRECATED_KEYS, POPUP_CORNER_RADIUS_KEYS } from './keys.js';
+import { unpack_pipelines } from './pipeline_settings.js';
 
-const CURRENT_SETTINGS_VERSION = 7;
+export const CURRENT_SETTINGS_VERSION = 15;
+
+const LEGACY_POPUP_CORNER_DEFAULTS = {
+    'screenshot-corner-radius': 36,
+    'notification-corner-radius': 18,
+    'resize-popup-corner-radius': 12,
+};
 
 const LEGACY_DYNAMIC_COMPONENTS = [
     { name: 'appfolder', supports_static: false },
@@ -40,11 +47,20 @@ function remove_refraction_corner_params(pipelines) {
     return changed;
 }
 
+function param_equal(value, expected) {
+    if (!Array.isArray(expected))
+        return Object.is(value, expected);
+
+    return Array.isArray(value)
+        && value.length === expected.length
+        && expected.every((component, i) => Object.is(value[i], component));
+}
+
 function params_equal(params, expected) {
     const keys = Object.keys(params ?? {});
     const expected_keys = Object.keys(expected);
     return keys.length === expected_keys.length
-        && expected_keys.every(key => Object.is(params[key], expected[key]));
+        && expected_keys.every(key => param_equal(params[key], expected[key]));
 }
 
 function is_stock_default_rounded(pipeline) {
@@ -63,6 +79,21 @@ function is_stock_default_rounded(pipeline) {
         && params_equal(corner.params, { radius: 24 });
 
     return stock_blur && stock_corner;
+}
+
+function is_overlay_default_light(pipeline) {
+    if (pipeline?.name !== 'Default (Light mode)' || pipeline.effects?.length !== 2)
+        return false;
+
+    const [blur, color] = pipeline.effects;
+    const stock_blur = blur.type === 'dual_kawase_blur'
+        && blur.id === 'effect_default_light_blur'
+        && params_equal(blur.params, { unscaled_radius: 30, brightness: 1 });
+    const stock_color = color.type === 'color'
+        && color.id === 'effect_default_light_color'
+        && params_equal(color.params, { color: [1, 1, 1, 0.5], blend_mode: 3 });
+
+    return stock_blur && stock_color;
 }
 
 function is_matching_dynamic_pipeline(pipeline, radius, brightness) {
@@ -226,9 +257,72 @@ function consolidate_blur_effects(pipelines) {
     return changed;
 }
 
+function pipeline_preset_add(pipelines, gsettings, pipeline_ids) {
+    const stock_pipelines = unpack_pipelines(
+        gsettings.get_default_value('pipelines')
+    );
+    let changed = false;
+
+    for (const pipeline_id of pipeline_ids) {
+        if (Object.hasOwn(pipelines, pipeline_id))
+            continue;
+
+        pipelines[pipeline_id] = stock_pipelines[pipeline_id];
+        changed = true;
+    }
+
+    return changed;
+}
+
+function migrate_default_light_blend_mode(pipelines, gsettings) {
+    if (!is_overlay_default_light(pipelines.pipeline_default_light))
+        return false;
+
+    pipelines.pipeline_default_light = unpack_pipelines(
+        gsettings.get_default_value('pipelines')
+    ).pipeline_default_light;
+    return true;
+}
+
+function migrate_overview_component_style(preferences) {
+    const overview = preferences.overview;
+    if (overview.settings.get_user_value('override-overview-component-style') !== null)
+        return;
+
+    const old_style = overview.settings.get_user_value('style-components');
+    if (old_style === null) {
+        overview.OVERRIDE_OVERVIEW_COMPONENT_STYLE = true;
+        overview.STYLE_COMPONENTS = 3;
+        return;
+    }
+
+    const style = overview.STYLE_COMPONENTS;
+    overview.OVERRIDE_OVERVIEW_COMPONENT_STYLE = style !== 0;
+    overview.STYLE_COMPONENTS = [3, 0, 1, 2, 3][style] ?? 3;
+}
+
+function migrate_panel_contrast(preferences, style_panel) {
+    const panel = preferences.panel;
+    if (panel.settings.get_user_value('contrast-panel') !== null)
+        return;
+
+    panel.CONTRAST_PANEL = style_panel === 2;
+}
+
+// auto mode is on by default now, so it would replace pipelines picked while it was off
+function keep_chosen_pipelines(preferences) {
+    pipeline_components(preferences).forEach(component => {
+        const settings = component.settings;
+        if (settings.get_user_value('pipeline-auto-mode') === null
+            && settings.get_user_value('pipeline') !== null)
+            component.PIPELINE_AUTO_MODE = false;
+    });
+}
+
 export function update_from_old_settings(gsettings) {
     const preferences = new Settings(KEYS, gsettings);
     const old_version = preferences.settings.get_int('settings-version');
+
     if (old_version >= CURRENT_SETTINGS_VERSION)
         return;
 
@@ -240,9 +334,7 @@ export function update_from_old_settings(gsettings) {
         return;
     }
 
-    const deprecated_preferences = old_version < 4
-        ? new Settings(DEPRECATED_KEYS, gsettings)
-        : null;
+    const deprecated_preferences = new Settings(DEPRECATED_KEYS, gsettings);
     const collapse_default_rounded = old_version < 5
         && is_stock_default_rounded(pipelines.pipeline_default_rounded);
     const pipeline_assignments = new Map();
@@ -291,14 +383,94 @@ export function update_from_old_settings(gsettings) {
     if (old_version < 7)
         queue_missing_pipeline_references(preferences, pipeline_assignments, pipelines);
 
+    if (old_version < 8) {
+        pipelines_changed = pipeline_preset_add(pipelines, gsettings, [
+            'pipeline_liquid_glass',
+            'pipeline_vapor_glass',
+            'pipeline_classic_light_background',
+            'pipeline_classic_dark_background',
+        ]) || pipelines_changed;
+    }
+
+    if (old_version < 9) {
+        pipelines_changed = pipeline_preset_add(pipelines, gsettings, [
+            'pipeline_default_light',
+        ]) || pipelines_changed;
+    }
+
+    // the screenshot panel used to share the corner radius of quick settings
+    if (old_version < 10) {
+        const popup = preferences.popup.settings;
+        const saved_radius = popup.get_user_value('quick-settings-corner-radius');
+        if (saved_radius && !popup.get_user_value('screenshot-corner-radius'))
+            popup.set_value('screenshot-corner-radius', saved_radius);
+    }
+
+    if (old_version < 11)
+        pipelines_changed = pipeline_preset_add(pipelines, gsettings, [
+            'pipeline_backdrop',
+        ]) || pipelines_changed;
+
+    if (old_version < 14)
+        pipelines_changed = migrate_default_light_blend_mode(pipelines, gsettings) || pipelines_changed;
+
+    if (old_version < 15)
+        pipelines_changed = pipeline_preset_add(pipelines, gsettings, [
+            'pipeline_dock',
+            'pipeline_dock_light',
+        ]) || pipelines_changed;
+
+    if (old_version < 12) {
+        migrate_overview_component_style(preferences);
+
+        const folder_style = preferences.appfolder.settings.get_user_value('style-dialogs');
+        if (folder_style !== null) {
+            const style = folder_style.get_int32();
+            preferences.appfolder.OVERRIDE_BACKGROUND = style !== 0;
+            preferences.appfolder.STYLE_DIALOGS = [2, 2, 0, 1, 2][style] ?? 2;
+        }
+
+        const old_panel_style = deprecated_preferences.panel.STYLE_PANEL;
+        const panel_style = [3, 0, 1, 2, 3][old_panel_style] ?? 3;
+        migrate_panel_contrast(preferences, panel_style);
+
+        const dock_style = preferences.dash_to_dock.settings.get_user_value('style-dash-to-dock');
+        if (dock_style !== null)
+            preferences.dash_to_dock.STYLE_DASH_TO_DOCK = [2, 0, 1, 2][dock_style.get_int32()] ?? 2;
+
+        const popup_style = preferences.popup.settings.get_user_value('style-popup');
+        if (popup_style !== null)
+            preferences.popup.STYLE_POPUP = [2, 0, 1, 2][popup_style.get_int32()] ?? 2;
+    }
+
     pipeline_assignments.forEach((pipeline_id, component) => {
         if (component.PIPELINE !== pipeline_id)
             component.PIPELINE = pipeline_id;
     });
 
-    if (pipelines_changed)
-        preferences.set_pipelines(pipelines);
+    if (old_version < 12)
+        keep_chosen_pipelines(preferences);
+
+    if (pipelines_changed && !preferences.set_pipelines(pipelines)) {
+        console.warn(
+            '[Blur my Shell > settings]     pipelines could not be saved; '
+            + 'settings migration will retry'
+        );
+        return;
+    }
+
+    if (old_version < 13) {
+        const popup = preferences.popup.settings;
+        const has_custom_corners = ['rounded-corners', ...POPUP_CORNER_RADIUS_KEYS].some(key => {
+            const saved = popup.get_user_value(key);
+            const old_default = LEGACY_POPUP_CORNER_DEFAULTS[key] ?? popup.get_default_value(key).unpack();
+            return saved !== null && saved.unpack() !== old_default;
+        });
+        if (has_custom_corners && popup.get_user_value('override-corner-radii') === null)
+            preferences.popup.OVERRIDE_CORNER_RADII = true;
+    }
 
     preferences.settings.set_int('settings-version', CURRENT_SETTINGS_VERSION);
-    deprecated_preferences?.reset();
+    if (old_version < 4)
+        deprecated_preferences.reset();
 }

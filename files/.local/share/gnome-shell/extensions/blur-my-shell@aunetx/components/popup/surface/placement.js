@@ -26,7 +26,21 @@ export const PopupBlurSurfacePlacement = class PopupBlurSurfacePlacement {
         if (!this.has_valid_geometry(clipped_geometry))
             return null;
 
-        return this.get_monitor_surface_geometry(clipped_geometry);
+        const monitor_geometry = this.get_monitor_surface_geometry(clipped_geometry);
+        if (!monitor_geometry)
+            return null;
+
+        // The blur keeps the target's whole shape, so that its corners match the target's.
+        return {
+            ...geometry,
+            monitor_index: monitor_geometry.monitor_index,
+            visible: this.is_clipped(geometry, clipped_geometry) ? clipped_geometry : null,
+        };
+    }
+
+    is_clipped(geometry, clipped_geometry) {
+        return clipped_geometry.target_width !== geometry.target_width
+            || clipped_geometry.target_height !== geometry.target_height;
     }
 
     get_unclipped_monitor_surface_geometry() {
@@ -236,7 +250,17 @@ export const PopupBlurSurfacePlacement = class PopupBlurSurfacePlacement {
             return false;
 
         this.store_surface_geometry(geometry);
+        this.update_shadow_geometry(geometry);
         return true;
+    }
+
+    update_shadow_geometry(geometry) {
+        const shadow_actor = this.surface.shadow_actor;
+        if (!shadow_actor || !this.surface.settings.popup.SHOW_SHADOW)
+            return;
+
+        shadow_actor.set_position(geometry.x, geometry.y);
+        shadow_actor.set_size(geometry.width, geometry.height);
     }
 
     update_dynamic_geometry(geometry) {
@@ -245,8 +269,14 @@ export const PopupBlurSurfacePlacement = class PopupBlurSurfacePlacement {
             return false;
 
         const blur_actor = this.surface.blur_actor;
-        if (this.surface.parent === Main.layoutManager.modalDialogGroup
-            && (!this.allocation_constraint || this.width !== local.width || this.height !== local.height)) {
+        const uses_modal_dialog_layout = (
+            this.surface.parent === Main.layoutManager.modalDialogGroup
+            || this.surface.parent === this.surface.root_actor.backgroundStack
+        );
+        if (
+            uses_modal_dialog_layout
+            && (!this.allocation_constraint || this.width !== local.width || this.height !== local.height)
+        ) {
             if (!this.allocation_constraint) {
                 this.allocation_constraint = new PopupBlurAllocation();
                 blur_actor.add_constraint(this.allocation_constraint);
@@ -255,15 +285,35 @@ export const PopupBlurSurfacePlacement = class PopupBlurSurfacePlacement {
             this.allocation_constraint.set_geometry(0, 0, local.width, local.height);
         }
 
+        // the transform places the blur, and a position left unset lets layouts like the
+        // screenshot UI's BinLayout center it; set_position() doesn't set it when already at 0, 0
         blur_actor.set_position(0, 0);
+        blur_actor.fixed_position_set = true;
         blur_actor.set_size(local.width, local.height);
         blur_actor.set_pivot_point(0, 0);
         blur_actor.set_transform(this.get_target_transform(local));
+        this.update_dynamic_clip(geometry, local);
         this.x = geometry.x;
         this.y = geometry.y;
         this.width = local.width;
         this.height = local.height;
         return true;
+    }
+
+    /// The effects are on a child of the blur actor, which keeps them at the target's whole size.
+    update_dynamic_clip(geometry, local) {
+        if (!geometry.visible) {
+            this.surface.blur_actor.remove_clip();
+            return;
+        }
+
+        const visible = this.get_target_local_geometry(geometry.visible);
+        this.surface.blur_actor.set_clip(
+            visible.x - local.x,
+            visible.y - local.y,
+            visible.width,
+            visible.height
+        );
     }
 
     get_target_local_geometry(geometry) {
@@ -318,6 +368,7 @@ export const PopupBlurSurfacePlacement = class PopupBlurSurfacePlacement {
     update_static_geometry(geometry) {
         const clip = this.surface.static_actor.update_geometry(
             this.get_target_rect(geometry),
+            geometry.visible && this.get_target_rect(geometry.visible),
             this.monitor_index
         );
         this.surface.sync_static_actor();

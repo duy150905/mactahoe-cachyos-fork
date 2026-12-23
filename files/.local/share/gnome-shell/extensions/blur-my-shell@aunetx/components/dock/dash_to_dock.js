@@ -4,18 +4,22 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
 import { Connections } from '../../conveniences/connections.js';
-import { Pipeline } from '../../pipelines/pipeline.js';
 import { DynamicPipeline } from '../../render/dynamic_surface.js';
-import { RoundedPipeline } from '../../render/rounded_pipeline.js';
+import { StaticBlur } from '../../render/static_blur/static_blur.js';
 import {
     get_dock_corners,
     is_dock_ready,
     is_supported_dock_container,
     resolve_dock_target,
 } from './dock_targets.js';
-import { connect_system_style_changes } from '../../conveniences/style.js';
+import {
+    connect_system_style_changes,
+    get_pipeline_id,
+} from '../../conveniences/style.js';
 
+import { static_dock_pipeline } from './static_pipeline.js';
 import { DockSurface } from './dock_surface.js';
+import { queue_after_laters } from './stage_update.js';
 
 const WATCHED_TARGET_SIGNALS = {
     content_parent: ['notify::allocation', 'child-added', 'child-removed'],
@@ -131,6 +135,8 @@ export const DashBlur = class DashBlur extends Signals.EventEmitter {
         this.connect_to_overview();
 
         connect_system_style_changes(this.connections, () => {
+            if (this.is_static || this.settings.dash_to_dock.PIPELINE_AUTO_MODE)
+                this.update_pipeline();
             this.update_background();
         });
 
@@ -162,10 +168,9 @@ export const DashBlur = class DashBlur extends Signals.EventEmitter {
     queue_discovery() {
         if (this.discovery_id)
             return;
-        this.discovery_id = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+        this.discovery_id = queue_after_laters(() => {
             this.discovery_id = 0;
             this.blur_existing_dashes();
-            return GLib.SOURCE_REMOVE;
         });
     }
 
@@ -231,29 +236,20 @@ export const DashBlur = class DashBlur extends Signals.EventEmitter {
         });
 
         if (this.settings.dash_to_dock.STATIC_BLUR) {
-            const bg_managers = [];
-            const pipeline = new Pipeline(
-                this.effects_manager,
-                global.blur_my_shell._pipelines_manager,
-                this.settings.dash_to_dock.PIPELINE
-            );
-            const background = pipeline.create_background_with_effects(
-                monitor.index, bg_managers,
-                background_group, 'bms-dash-blurred-widget'
-            );
-            const rounded_pipeline = new RoundedPipeline(
-                this.effects_manager,
-                get_radius,
-                get_corners
-            );
-            rounded_pipeline.bind(pipeline, background);
+            const background = new StaticBlur({
+                name: 'bms-dash-blurred-widget',
+                monitorIndex: monitor.index,
+                ...static_dock_pipeline(this.settings),
+                getRadius: get_radius,
+                getCorners: get_corners,
+            });
+            background_group.add_child(background);
 
             return {
                 background,
                 background_group,
-                bg_manager: bg_managers[0],
-                pipeline,
-                rounded_pipeline,
+                bg_manager: null,
+                pipeline: null,
                 corner_settings,
             };
         }
@@ -261,7 +257,7 @@ export const DashBlur = class DashBlur extends Signals.EventEmitter {
         const pipeline = new DynamicPipeline(
             this.effects_manager,
             global.blur_my_shell._pipelines_manager,
-            this.settings.dash_to_dock.PIPELINE,
+            get_pipeline_id(this.settings.dash_to_dock),
             {
                 corner_radius: get_radius(),
                 get_corners,
@@ -276,7 +272,6 @@ export const DashBlur = class DashBlur extends Signals.EventEmitter {
             background_group,
             bg_manager,
             pipeline,
-            rounded_pipeline: null,
             corner_settings,
         };
     }
@@ -336,13 +331,10 @@ export const DashBlur = class DashBlur extends Signals.EventEmitter {
     }
 
     disable() {
-        if (!this.enabled)
-            return;
-
         this._log("removing blur from dashes");
 
         if (this.discovery_id)
-            global.compositor.get_laters().remove(this.discovery_id);
+            global.stage.disconnect(this.discovery_id);
         this.discovery_id = 0;
 
         this.native_dash_connections.disconnect_all();

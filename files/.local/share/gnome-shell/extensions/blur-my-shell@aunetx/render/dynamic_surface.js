@@ -3,6 +3,7 @@ import St from 'gi://St';
 
 import { Pipeline } from '../pipelines/pipeline.js';
 import { BackdropCaptureEffect } from './backdrop/capture.js';
+import { DelayedRelease } from './delayed_release.js';
 import { RoundedPipeline } from './rounded_pipeline.js';
 
 export class DynamicPipeline {
@@ -12,6 +13,7 @@ export class DynamicPipeline {
         this.pipelineId = pipelineId;
         this.cornerRadius = options.corner_radius ?? null;
         this.getCorners = options.get_corners;
+        this.straightCorners = false;
         this.opacityFactor = 1;
         this.actor = null;
         this.contentActor = null;
@@ -21,6 +23,8 @@ export class DynamicPipeline {
         this.pipelineChangedIds = [];
         this.destroyId = 0;
         this.mapId = 0;
+        this.hiddenId = 0;
+        this.hiddenRelease = new DelayedRelease(() => this.releaseTextures());
         this.allocationId = 0;
         this.container = null;
         this.ownsActor = false;
@@ -42,7 +46,14 @@ export class DynamicPipeline {
         });
         this.contentActor._bms_live_input = true;
         this.actor.add_child(this.contentActor);
+        this.hiddenId = this.actor.connect('notify::mapped', () => {
+            if (this.actor.mapped)
+                this.hiddenRelease.cancel();
+            else
+                this.hiddenRelease.queue();
+        });
         this.destroyId = this.actor.connect('destroy', () => {
+            this.hiddenRelease.cancel();
             this.disconnectContainer();
             this.disconnectPipelineChanged();
             this.roundedPipeline?.destroy();
@@ -54,9 +65,10 @@ export class DynamicPipeline {
             this.captureEffect = null;
             this.destroyId = 0;
             this.mapId = 0;
+            this.hiddenId = 0;
         });
 
-        this.captureEffect = new BackdropCaptureEffect(this.contentActor);
+        this.captureEffect = new BackdropCaptureEffect(this.contentActor, this.hiddenRelease);
         this.actor.add_effect(this.captureEffect);
         return this.actor;
     }
@@ -64,10 +76,10 @@ export class DynamicPipeline {
     attach_pipeline() {
         if (this.pipeline || !this.contentActor)
             return;
-        if (!this.actor?.get_stage()) {
+        if (!this.actor.get_stage()) {
             if (!this.mapId)
                 this.mapId = this.actor.connect('notify::mapped', () => {
-                    if (!this.actor?.mapped)
+                    if (!this.actor.mapped)
                         return;
                     this.actor.disconnect(this.mapId);
                     this.mapId = 0;
@@ -80,7 +92,10 @@ export class DynamicPipeline {
             this.pipelinesManager,
             this.pipelineId,
             this.contentActor,
-            { on_effect_updated: () => this.set_opacity_factor(this.opacityFactor, true) }
+            {
+                on_effect_updated: () => this.set_opacity_factor(this.opacityFactor, true),
+                blur_input: this.captureEffect,
+            }
         );
         this.pipelineId = this.pipeline.pipeline_id;
         if (this.cornerRadius !== null) {
@@ -90,6 +105,7 @@ export class DynamicPipeline {
                 this.getCorners
             );
             this.roundedPipeline.bind(this.pipeline, this.contentActor);
+            this.roundedPipeline.setStraightCorners(this.straightCorners);
         }
         this.connectPipelineChanged();
         this.set_opacity_factor(this.opacityFactor, true);
@@ -156,7 +172,7 @@ export class DynamicPipeline {
             this.pipelinesManager.connect(
                 `${pipelineId}::pipeline-destroyed`,
                 () => {
-                    this.pipelineId = this.pipeline?.pipeline_id ?? 'pipeline_default';
+                    this.pipelineId = this.pipeline.pipeline_id;
                     this.connectPipelineChanged();
                     this.set_opacity_factor(this.opacityFactor, true);
                 }
@@ -165,11 +181,24 @@ export class DynamicPipeline {
     }
 
     disconnectPipelineChanged() {
-        this.pipelineChangedIds.forEach(id => {
-            if (id)
-                this.pipelinesManager.disconnect(id);
-        });
+        this.pipelineChangedIds.forEach(id => this.pipelinesManager.disconnect(id));
         this.pipelineChangedIds = [];
+    }
+
+    get has_pixelize() {
+        return this.pipeline?.has_pixelize ?? false;
+    }
+
+    /// With every effect easing towards the untouched backdrop as the factor drops, the surface frosts
+    /// over while it fades in instead of showing a sharp copy of what's behind it.
+    get fades_with_opacity_factor() {
+        return !this.has_pixelize && this.effects.every(effect => 'opacity_factor' in effect);
+    }
+
+    /// Fade the rendered blur without fading other layers in the capture actor.
+    set_content_opacity(opacity) {
+        if (this.contentActor && this.contentActor.opacity !== opacity)
+            this.contentActor.set_opacity(opacity);
     }
 
     set_opacity_factor(opacityFactor, force = false) {
@@ -179,24 +208,25 @@ export class DynamicPipeline {
         this.opacityFactor = factor;
 
         this.effects.forEach(effect => {
-            const params = effect._bms_effect_params ?? {};
+            const params = effect._bms_effect_params;
             if ('opacity_factor' in effect)
                 effect.opacity_factor = (params.opacity_factor ?? 1) * factor;
             if (effect._bms_pixelize_role === 'refraction-blur') {
                 effect.unscaled_radius = this.pipeline.get_refraction_blur_radius(
                     params.blur_radius
                 ) * factor;
-                effect.opacity_factor = params.opacity_factor ?? 1;
+                effect.opacity_factor = params.opacity_factor;
             }
             if (effect._bms_effect_type === 'dual_kawase_blur') {
-                effect.unscaled_radius = (params.unscaled_radius ?? 30) * factor;
-                effect.brightness = 1 + ((params.brightness ?? 0.6) - 1) * factor;
-                effect.opacity_factor = params.opacity_factor ?? 1;
+                effect.unscaled_radius = params.unscaled_radius * factor;
+                effect.brightness = 1 + (params.brightness - 1) * factor;
+                effect.opacity_factor = params.opacity_factor;
             }
         });
     }
 
     set_straight_corners(straightCorners) {
+        this.straightCorners = straightCorners;
         this.roundedPipeline?.setStraightCorners(straightCorners);
     }
 
@@ -207,6 +237,12 @@ export class DynamicPipeline {
         this.roundedPipeline?.update();
     }
 
+    /// A hidden surface, like the blur of a window on another workspace, doesn't need its textures.
+    releaseTextures() {
+        this.captureEffect.releaseTargets();
+        this.contentActor.get_effects().forEach(effect => effect.releaseTargets());
+    }
+
     repaint_effect() {
         this.captureEffect?.queue_repaint();
         this.effects.forEach(effect => effect.queue_repaint());
@@ -214,10 +250,14 @@ export class DynamicPipeline {
     }
 
     destroy() {
+        this.hiddenRelease.cancel();
         this.disconnectContainer();
         if (this.mapId)
             this.actor.disconnect(this.mapId);
         this.mapId = 0;
+        if (this.hiddenId)
+            this.actor.disconnect(this.hiddenId);
+        this.hiddenId = 0;
         if (this.destroyId)
             this.actor.disconnect(this.destroyId);
         this.destroyId = 0;

@@ -1,22 +1,20 @@
-import { get_component_style } from '../../conveniences/style.js';
+import { is_light_style } from '../../conveniences/style.js';
 import { getRoundedCorners } from '../../render/corner_policy.js';
 
-const PANEL_STYLES = [
-    "transparent-panel",
-    "light-panel",
-    "dark-panel",
-    "contrasted-panel"
-];
+const CONTRASTED_PANEL_STYLE = "contrasted-panel";
 
 const GRADIENT_PANEL_STYLES = [
     "gradient-panel",
     "gradient-panel-reverse"
 ];
 
-export const TRANSPARENT_PANEL_STYLE = PANEL_STYLES[0];
+export const TRANSPARENT_PANEL_STYLE = "transparent-panel";
+const OVERVIEW_TRANSITION_STYLE = 'bms-panel-overview-transition';
 
 export function panel_style(settings) {
-    return PANEL_STYLES[get_component_style(settings.panel.STYLE_PANEL, PANEL_STYLES)];
+    return settings.panel.CONTRAST_PANEL
+        ? CONTRASTED_PANEL_STYLE
+        : TRANSPARENT_PANEL_STYLE;
 }
 
 /// The panel style, or a transparent panel while the blur is removed in the overview.
@@ -39,25 +37,78 @@ export function unblurred_style(settings, in_overview) {
         : TRANSPARENT_PANEL_STYLE;
 }
 
-export function set_panel_style_class(actors, target_class, settings) {
-    const panel = actors.widgets.panel;
+/// What the panel does when a window comes near it.
+export const ProximityMode = {
+    /// transparent, blurred near a window
+    BLUR: 0,
+    /// blurred, given back its theme background near a window
+    BACKGROUND: 1,
+    /// transparent, given back its theme background near a window
+    TRANSPARENT: 2,
+};
 
-    [...PANEL_STYLES, ...GRADIENT_PANEL_STYLES].forEach(style => {
-        if (style !== target_class)
+/// The proximity mode in use, or null if the panel does not change near windows.
+export function proximity_mode(settings) {
+    const panel = settings.panel;
+    if (!panel.OVERRIDE_BACKGROUND || !panel.OVERRIDE_BACKGROUND_DYNAMICALLY)
+        return null;
+    return panel.OVERRIDE_BACKGROUND_DYNAMICALLY_MODE;
+}
+
+/// Whether the panel is left without blur when no window is near it.
+export function unblurred_away_from_windows(settings) {
+    const mode = proximity_mode(settings);
+    return mode === ProximityMode.BLUR || mode === ProximityMode.TRANSPARENT;
+}
+
+/// Whether the blur is hidden, out of the overview, given whether no window is near the panel.
+export function hides_blur(settings, should_override) {
+    const mode = proximity_mode(settings);
+    return (mode === ProximityMode.BLUR && should_override) || mode === ProximityMode.TRANSPARENT;
+}
+
+/// Changes the panel style at the pace of the overview animation while it lasts.
+export function set_overview_transition(actors, overview_transition) {
+    if (overview_transition)
+        actors.widgets.panel.add_style_class_name(OVERVIEW_TRANSITION_STYLE);
+    else
+        actors.widgets.panel.remove_style_class_name(OVERVIEW_TRANSITION_STYLE);
+}
+
+export function panel_corners_follow_proximity(settings) {
+    const panel = settings.panel;
+    return panel.OVERRIDE_BACKGROUND
+        && panel.NO_CORNER_ON_PROXIMITY
+        && panel.ROUNDED_CORNERS !== 3;
+}
+
+export function set_panel_style_class(actors, target_class, settings, should_override = actors.should_override) {
+    const panel = actors.widgets.panel;
+    const target_classes = target_class === CONTRASTED_PANEL_STYLE
+        ? [TRANSPARENT_PANEL_STYLE, target_class]
+        : [target_class];
+
+    [TRANSPARENT_PANEL_STYLE, CONTRASTED_PANEL_STYLE, ...GRADIENT_PANEL_STYLES].forEach(style => {
+        if (!target_classes.includes(style))
             panel.remove_style_class_name(style);
     });
 
-    if (target_class && !panel.has_style_class_name(target_class))
-        panel.add_style_class_name(target_class);
+    target_classes.filter(Boolean).forEach(style => {
+        if (!panel.has_style_class_name(style))
+            panel.add_style_class_name(style);
+    });
 
     actors.last_target_class = target_class;
-    update_panel_border_radius(actors, target_class, settings);
+    update_panel_border_radius(actors, target_class, settings, should_override);
 }
 
-export function update_panel_border_radius(actors, target_class, settings) {
+export function update_panel_border_radius(actors, target_class, settings, should_override = actors.should_override) {
     const panel = actors.widgets.panel;
 
-    const should_round = !!target_class && settings.panel.OVERRIDE_BACKGROUND;
+    const should_round = settings.panel.OVERRIDE_BACKGROUND
+        && (panel_corners_follow_proximity(settings)
+            ? should_override
+            : !!target_class);
 
     let top = 0;
     let bottom = 0;
@@ -73,23 +124,37 @@ export function update_panel_border_radius(actors, target_class, settings) {
     }
 
     const new_radius_style = should_round
-        ? `border-radius: ${top}px ${top}px ${bottom}px ${bottom}px;`
+        ? `border-radius: ${top}px ${top}px ${bottom}px ${bottom}px /* bms-panel-corners */;`
         : null;
 
-    const others = (panel.get_style() ?? '').replace(actors.radius_style ?? '', '').replace(/[\s;]+$/, '');
+    const style = panel.get_style();
+    const previous = actors.radius_style;
     actors.radius_style = new_radius_style;
-    const target_style = [others, new_radius_style].filter(Boolean).join('; ') || null;
-    if (panel.get_style() === target_style)
-        return;
-    panel.set_style(target_style);
+
+    if (previous && style?.includes(previous)) {
+        if (previous !== new_radius_style)
+            panel.set_style(style.replaceAll(previous, new_radius_style ?? '') || null);
+    } else if (new_radius_style) {
+        const separator = style && !/;\s*$/.test(style) ? ';' : '';
+        panel.set_style((style ?? '') + separator + new_radius_style);
+    }
 }
 
-export function update_light_text(actors_list, enabled) {
+export function update_light_text(actors_list, enabled, override_background, match_theme_in_overview, in_overview) {
+    const show_overview_class = match_theme_in_overview && in_overview && is_light_style();
+
     actors_list.forEach(actors => {
         const panel_box = actors.widgets.panel_box;
-        if (enabled)
+        // a panel given back its theme style near a window must keep the theme's text color
+        const has_theme_style = override_background && !actors.last_target_class;
+        if (enabled && !has_theme_style)
             panel_box.add_style_class_name("panel-light-text");
         else
             panel_box.remove_style_class_name("panel-light-text");
+
+        if (show_overview_class)
+            panel_box.add_style_class_name("bms-panel-overview-light-theme");
+        else
+            panel_box.remove_style_class_name("bms-panel-overview-light-theme");
     });
 }

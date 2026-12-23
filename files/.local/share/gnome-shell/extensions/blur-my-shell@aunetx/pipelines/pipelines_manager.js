@@ -18,7 +18,7 @@ function clone_effect(effect) {
     };
 }
 
-function values_equal(first, second) {
+export function values_equal(first, second) {
     if (Object.is(first, second))
         return true;
     if (!Array.isArray(first) || !Array.isArray(second) || first.length !== second.length)
@@ -83,13 +83,25 @@ export class PipelinesManager {
     delete_pipeline(id) {
         this.settings.keys
             .filter(bundle => bundle.schemas.some(key => key.name === 'pipeline'))
-            .map(bundle => this.settings[bundle.component.replaceAll('-', '_')])
-            .filter(component => component.PIPELINE === id)
-            .forEach(component => component.PIPELINE = 'pipeline_default');
+            .forEach(bundle => {
+                const component = this.settings[bundle.component.replaceAll('-', '_')];
+                bundle.schemas
+                    .filter(key => key.type === 'String' && key.name.startsWith('pipeline'))
+                    .forEach(key => {
+                        const property = this.settings.get_property_name(key.name);
+                        if (component[property] === id)
+                            component[property] = 'pipeline_default';
+                    });
+            });
 
         const pipelines = { ...this.pipelines };
         delete pipelines[id];
         return this.settings.set_pipelines(pipelines);
+    }
+
+    /// A pipeline that has been removed is replaced by the default one, like `Pipeline` does.
+    get_pipeline(id) {
+        return this.pipelines[id] ?? this.pipelines.pipeline_default;
     }
 
     restore_pipeline(id, pipeline) {

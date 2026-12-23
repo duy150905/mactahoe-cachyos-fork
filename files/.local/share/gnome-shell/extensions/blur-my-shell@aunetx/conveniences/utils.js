@@ -5,6 +5,13 @@ import { get_snippet } from '../render/shader/snippet_cache.js';
 
 export const IS_IN_PREFERENCES = typeof global === 'undefined';
 
+/// Whether the actor has an allocation, which it doesn't before its first layout or once it was taken
+/// off the stage. Its transformed extents can't be asked for then, while one that is only waiting
+/// for a new layout still has the previous ones.
+export function is_allocated(actor) {
+    return Number.isFinite(actor.allocation.x1);
+}
+
 export function clamp(value, minimum, maximum, fallback = minimum) {
     const number = Number(value);
     if (!Number.isFinite(number))
@@ -35,16 +42,12 @@ export const ShaderEffect = IS_IN_PREFERENCES ? null
 
 // In use for the effects, to prevent boilerplate code
 export function setup_params(outer_this, params) {
-    params ??= {};
     const parameterNames = Object.keys(outer_this.constructor.default_params);
     for (const params_name of parameterNames)
         outer_this["_" + params_name] = null;
 
-    for (const params_name of parameterNames) {
-        outer_this[params_name] = Object.hasOwn(params, params_name) ?
-            params[params_name] :
-            outer_this.constructor.default_params[params_name];
-    }
+    for (const params_name of parameterNames)
+        outer_this[params_name] = params[params_name];
 };
 
 export const get_shader_source = (Shell, shader_filename, self_uri) => {
@@ -88,6 +91,11 @@ function create_fragment_shader_snippet(source) {
     );
     snippet.set_replace('bms_fragment(); cogl_color_out *= cogl_color_in.a;');
     return snippet;
+}
+
+/// The functions of a fragment shader, for another shader to call with uniforms of its own.
+export function get_shader_functions(source) {
+    return split_fragment_shader(source).declarations.replace(/^uniform\s.*;$/gm, '').trim();
 }
 
 export function initialize_shader_effect(effect, source) {

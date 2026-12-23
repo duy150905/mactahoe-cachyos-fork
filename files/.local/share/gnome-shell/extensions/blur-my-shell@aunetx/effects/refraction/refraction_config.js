@@ -4,21 +4,25 @@ export const MAX_BLUR_RADIUS = 48;
 
 export const DEFAULT_PARAMS = {
     strength: 1,
-    blur_radius: 10,
-    edge_size: 22,
-    falloff: 2.4,
+    blur_radius: 3,
+    edge_size: 32,
+    falloff: 1.25,
     refraction_style: 0,
     corner_radius: 0,
     corners_top: true,
     corners_bottom: true,
     rim_width: 4.8,
-    rgb_fringing: 0.1,
+    reach: 0,
+    rgb_fringing: 0.13,
     gloss: 1,
-    fresnel_angle: 45,
-    fresnel_width: 1,
-    specular_strength: 0,
-    tint: 0.2,
-    tint_color: [1, 1, 1, 1],
+    fresnel_angle: 0,
+    fresnel_width: 1.50,
+    fresnel_two_sided: true,
+    specular_strength: 0.10,
+    edge_shadow: 0.7,
+    edge_glow: 0.5,
+    tint: 0.1,
+    tint_color: [0.71373, 0.71373, 0.71373, 1],
     backdrop_zoom: 1,
     shadow: 0.3,
     opacity_factor: 1,
@@ -65,7 +69,7 @@ export const REFRACTION_EFFECT_META = {
         ),
         corner_radius: doubleProperty(
             'corner_radius', 'Corner Radius', 'Refraction corner radius',
-            0, 200, DEFAULT_PARAMS.corner_radius
+            0, Number.MAX_SAFE_INTEGER, DEFAULT_PARAMS.corner_radius
         ),
         corners_top: GObject.ParamSpec.boolean(
             'corners_top', 'Round top corners', 'Round top corners',
@@ -79,6 +83,10 @@ export const REFRACTION_EFFECT_META = {
             'rim_width', 'Rim Width', 'Refraction rim width',
             1, 6.5, DEFAULT_PARAMS.rim_width
         ),
+        reach: doubleProperty(
+            'reach', 'Reach', 'How far the refraction reaches inward past the corner radius',
+            0, 500, DEFAULT_PARAMS.reach
+        ),
         rgb_fringing: doubleProperty(
             'rgb_fringing', 'RGB Fringing', 'Chromatic offset strength',
             0, 1, DEFAULT_PARAMS.rgb_fringing
@@ -88,16 +96,28 @@ export const REFRACTION_EFFECT_META = {
             0, 1, DEFAULT_PARAMS.gloss
         ),
         fresnel_angle: doubleProperty(
-            'fresnel_angle', 'Fresnel Angle', 'Light direction of the fresnel glare, in degrees',
+            'fresnel_angle', 'Fresnel Angle', 'Direction or axis of the fresnel glare, in degrees (0 lights top edge or top/bottom pair, 180 lights bottom)',
             -180, 180, DEFAULT_PARAMS.fresnel_angle
         ),
         fresnel_width: doubleProperty(
             'fresnel_width', 'Fresnel Width', 'Thickness multiplier of the fresnel glare ring',
             0.5, 6, DEFAULT_PARAMS.fresnel_width
         ),
+        fresnel_two_sided: GObject.ParamSpec.boolean(
+            'fresnel_two_sided', 'Two-sided Fresnel Glare', 'Light opposite edge pairs symmetrically instead of only the edge facing the fresnel angle',
+            GObject.ParamFlags.READWRITE, DEFAULT_PARAMS.fresnel_two_sided
+        ),
         specular_strength: doubleProperty(
             'specular_strength', 'Specular Glare Strength', 'Strength of the specular glare',
             0, 1, DEFAULT_PARAMS.specular_strength
+        ),
+        edge_shadow: doubleProperty(
+            'edge_shadow', 'Edge Border', 'Strength of the thin dark line along the glass edge',
+            0, 1, DEFAULT_PARAMS.edge_shadow
+        ),
+        edge_glow: doubleProperty(
+            'edge_glow', 'Edge Glow', 'Strength of the colored light picked up by the glass edge',
+            0, 1, DEFAULT_PARAMS.edge_glow
         ),
         tint: doubleProperty(
             'tint', 'Tint', 'Glass tint strength', 0, 1, DEFAULT_PARAMS.tint

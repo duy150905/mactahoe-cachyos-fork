@@ -4,6 +4,8 @@ const INTEGRAL_UNIFORMS = new Set([
     'divider',
     'downsampling_mode',
     'factor',
+    'fresnel_two_sided',
+    'image_mode',
     'mode',
     'operation',
     'straight_corners',
@@ -11,6 +13,17 @@ const INTEGRAL_UNIFORMS = new Set([
     'octaves',
     'vapor_octaves',
 ]);
+
+export function uniform_type(name) {
+    return INTEGRAL_UNIFORMS.has(name) ? 'int' : 'float';
+}
+
+export function set_pipeline_uniform(pipeline, location, name, value) {
+    if (INTEGRAL_UNIFORMS.has(name))
+        pipeline.set_uniform_1i(location, Math.trunc(value));
+    else
+        pipeline.set_uniform_1f(location, value);
+}
 
 export function set_uniform(effect, name, value) {
     if (!effect._bms_uniforms)
@@ -33,8 +46,9 @@ export function upload_uniforms(effect) {
     if (!effect._bms_uniforms_dirty)
         return;
 
+    const pipeline = effect.get_pipeline();
     for (const [name, value] of effect._bms_uniforms)
-        effect.set_surface_uniform(name, value, INTEGRAL_UNIFORMS.has(name));
+        set_pipeline_uniform(pipeline, pipeline.get_uniform_location(name), name, value);
 
     effect._bms_uniforms_dirty = false;
 }

@@ -5,6 +5,7 @@ import St from 'gi://St';
 import { Connections } from '../../../conveniences/connections.js';
 
 const ACTOR_SIGNALS = [
+    'parent-set',
     'notify::allocation',
     'notify::position',
     'notify::size',
@@ -70,11 +71,27 @@ export const PopupBlurSurfaceSignals = class PopupBlurSurfaceSignals {
             let ancestor = actor.get_parent();
             ancestor && ancestor !== this.surface.parent;
             ancestor = ancestor.get_parent()
-        )
+        ) {
             this.connect_actor(ancestor);
+            if (ancestor instanceof St.ScrollView)
+                this.connect_scrolling(ancestor);
+        }
+    }
+
+    /// Scrolling moves the content of a scroll view without changing any of its actors.
+    connect_scrolling(scroll_view) {
+        [scroll_view.hadjustment, scroll_view.vadjustment].forEach(adjustment => {
+            if (adjustment && !this.connected_actors.has(adjustment)) {
+                this.connected_actors.add(adjustment);
+                this.connections.connect(adjustment, 'notify::value', () => this.surface.queue_update());
+            }
+        });
     }
 
     on_actor_changed(actor, signal, is_heavy_surface) {
+        if (signal === 'style-changed' && actor === this.surface.target)
+            this.surface.themed_corners_dirty = true;
+
         const is_visibility_change = VISIBILITY_SIGNALS.has(signal);
         if (is_visibility_change && (!actor.visible || !actor.mapped)) {
             this.remove_idle_update();
@@ -84,6 +101,13 @@ export const PopupBlurSurfaceSignals = class PopupBlurSurfaceSignals {
 
         if (is_visibility_change || is_heavy_surface || ANIMATION_SIGNALS.has(signal)) {
             this.remove_idle_update();
+            this.surface.queue_update();
+            return;
+        }
+
+        if (signal === 'parent-set') {
+            this.connect_ancestors(this.surface.target);
+            this.connect_ancestors(this.surface.root_actor);
             this.surface.queue_update();
             return;
         }
