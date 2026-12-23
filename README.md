@@ -125,6 +125,7 @@ Khi `color-scheme-sync` đang chạy, `gtk-theme` và `user-theme` bị nó đ�
 - [Blur my Shell](https://github.com/aunetx/blur-my-shell) của aunetx.
 - [moveclock](https://github.com/kuvaus/moveclock) của kuvaus.
 - Font [Montserrat](https://github.com/JulietaUla/Montserrat) và [Allura](https://github.com/googlefonts/allura) theo SIL Open Font License 1.1; bản giấy phép nằm cạnh file font trong `files/.local/share/fonts/`.
+- Dynamic Island: duy150905
 
 ## Giấy phép
 
