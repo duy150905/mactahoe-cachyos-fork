@@ -8,6 +8,6 @@ Encoding=UTF-8
 GtkTheme=MacTahoe-Light
 MetacityTheme=MacTahoe-Light
 IconTheme=MacTahoe
-CursorTheme=MACTAHOE-cursors
+CursorTheme=MacTahoe-light
 ButtonLayout=close,minimize,maximize:menu
 

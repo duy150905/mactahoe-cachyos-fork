@@ -28,7 +28,7 @@ DEFAULT_CONFIG = {
     "LOCATION_MODE": "manual",
     "ICON_THEME": str(
         Path.home()
-        / ".local/share/icons/WhiteSur-dark/status/symbolic"
+        / ".local/share/icons/MacTahoe-dark/status/symbolic"
     ),
 }
 

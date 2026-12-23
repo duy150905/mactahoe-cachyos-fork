@@ -19,24 +19,17 @@ Tested on CachyOS with GNOME Shell 51 (see `data/manifest.env`). On different GN
 git clone https://github.com/duy150905/mactahoe-cachyos-fork.git
 cd mactahoe-cachyos-fork
 
-./install.sh --dry-run    # dry run, prints steps without making changes
-./install.sh              # actual installation
+./install.sh
 ```
 
 Log out and log back in for GNOME to load the themes and extensions.
 
-| Flag | Description |
-| --- | --- |
-| `--dry-run` | Display steps only without making any changes |
-| `--skip-packages` | Skip installing pacman packages, copy configurations only |
-| `--no-dconf` | Do not load GNOME dconf settings |
 
 ## Uninstallation
 
 Before overwriting, `install.sh` backs up the paths listed in `data/paths.txt` and dumps dconf settings into `~/.local/state/mactahoe-restore/`. To revert to your previous state:
 
 ```bash
-./uninstall.sh --dry-run   # preview changes
 ./uninstall.sh             # remove copied files, restore backups, reset dconf
 ```
 
@@ -68,7 +61,7 @@ Inside `files/`:
 .local/share/applications/             .desktop launchers
 .local/share/backgrounds/              default wallpaper
 .local/share/fonts/                    Montserrat, Allura (datecard), Nerd Font, and miscellaneous fonts
-.local/share/icons/                    MacTahoe cursors, WhiteSur icon theme
+.local/share/icons/                    MacTahoe cursors, MacTahoe icon theme
 .local/share/gnome-shell/extensions/   CachyOSTahoe, CachyOSTahoeDock, blur-my-shell, moveclock
 .local/share/mactahoe-apps/            two Python apps: lunar calendar, image compressor
 .local/share/mactahoe-widgets/         lunar.py for the lunar calendar widget
@@ -122,7 +115,7 @@ When `color-scheme-sync` is running, `gtk-theme` and `user-theme` are automatica
 
 ## Notes
 
-- **Icon theme and cursor.** Defaults to the `WhiteSur-dark` icons, the `MacTahoe-dark-cursors` cursor, and `MacTahoe-Light` for Shell and GTK (all bundled in this repository). `mactahoe-icon-manager` needs the `MacTahoe` icon theme installed separately (vinceliuice/MacTahoe-icon-theme); the weather widget uses WhiteSur's symbolic icons.
+- **Icon theme and cursor.** Defaults to the `MacTahoe-dark` icons, the `MacTahoe-dark` cursor, and `MacTahoe-Light` for Shell and GTK (all bundled in this repository). `mactahoe-icon-manager` needs the `MacTahoe` icon theme installed separately (vinceliuice/MacTahoe-icon-theme); the weather widget uses WhiteSur's symbolic icons.
 - **Extensions.** `install.sh` only *adds* the extensions marked `bật` in `data/extensions.tsv` (via `data/merge-extensions.py`) and never overwrites the list of extensions you already use. User Themes is always enabled so the Shell theme takes effect. `extension-manager` is listed in `data/packages.txt`.
 - **System Extensions** (`user-theme`, `system-monitor`, etc.) are part of the `gnome-shell-extensions` package, which is already included in `data/packages.txt`.
 - **Wallpapers.** `files/.local/share/backgrounds/mactahoe-default.jpg` is the default wallpaper. `files/Wallpapers/` is not installed automatically. Neither has explicit source or license attribution; please replace them with your own images if you plan to redistribute this project.

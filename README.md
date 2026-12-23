@@ -19,24 +19,16 @@ Bộ cài dựng giao diện kiểu macOS Tahoe trên GNOME (CachyOS/Arch): them
 git clone https://github.com/duy150905/mactahoe-cachyos-fork.git
 cd mactahoe-cachyos-fork
 
-./install.sh --dry-run    # chạy thử, chỉ in ra, không thay đổi gì
-./install.sh              # cài thật
+./install.sh
 ```
 
 Đăng xuất rồi đăng nhập lại để GNOME nạp theme và extension.
-
-| Cờ | Tác dụng |
-| --- | --- |
-| `--dry-run` | Chỉ hiển thị các bước, không thay đổi gì |
-| `--skip-packages` | Không cài gói pacman, chỉ chép cấu hình |
-| `--no-dconf` | Không nạp thiết lập GNOME |
 
 ## Gỡ cài đặt
 
 Trước khi ghi đè, `install.sh` sao lưu các đường dẫn trong `data/paths.txt` và dump dconf vào `~/.local/state/mactahoe-restore/`. Để quay lại trạng thái cũ:
 
 ```bash
-./uninstall.sh --dry-run   # xem trước
 ./uninstall.sh             # xóa file đã chép, khôi phục bản sao lưu, reset dconf
 ```
 
@@ -68,7 +60,7 @@ Trong `files/`:
 .local/share/applications/             launcher .desktop
 .local/share/backgrounds/              hình nền mặc định
 .local/share/fonts/                    Montserrat, Allura (thẻ ngày giờ), Nerd Font và vài font lẻ
-.local/share/icons/                    con trỏ MacTahoe, icon theme WhiteSur
+.local/share/icons/                    con trỏ MacTahoe, icon theme MacTahoe
 .local/share/gnome-shell/extensions/   CachyOSTahoe, CachyOSTahoeDock, blur-my-shell, moveclock, Dind
 .local/share/mactahoe-apps/            hai app Python: âm lịch, nén ảnh
 .local/share/mactahoe-widgets/         lunar.py cho widget âm lịch, mactahoe-settings.svg là icon của MacTahoe Settings
@@ -122,12 +114,10 @@ Khi `color-scheme-sync` đang chạy, `gtk-theme` và `user-theme` bị nó đ�
 
 ## Lưu ý
 
-- **Icon theme và con trỏ.** Mặc định dùng icon `WhiteSur-dark`, con trỏ `MacTahoe-dark-cursors`, Shell và GTK `MacTahoe-Light` (đều có sẵn trong repo). `mactahoe-icon-manager` cần icon theme `MacTahoe` cài riêng (vinceliuice/MacTahoe-icon-theme); các icon thời tiết của widget dùng bản symbolic của WhiteSur.
+- **Icon theme và con trỏ.** Mặc định dùng icon `MacTahoe-dark`, con trỏ `MacTahoe-dark`, Shell và GTK `MacTahoe-Light` (đều có sẵn trong repo). `mactahoe-icon-manager` cần icon theme `MacTahoe` cài riêng (vinceliuice/MacTahoe-icon-theme); các icon thời tiết của widget dùng bản symbolic của WhiteSur.
 - **Extension.** `install.sh` chỉ *bổ sung* các extension đánh dấu `bật` trong `data/extensions.tsv` (qua `data/merge-extensions.py`), không ghi đè danh sách extension bạn đang dùng. User Themes luôn được bật để theme Shell có hiệu lực. `extension-manager` nằm trong `data/packages.txt`.
 - **Extension hệ thống** (`user-theme`, `system-monitor`...) nằm trong gói `gnome-shell-extensions`, đã có trong `data/packages.txt`.
 - **Hình nền.** `files/.local/share/backgrounds/mactahoe-default.jpg` là hình nền mặc định. `files/Wallpapers/` không được cài tự động. Cả hai chưa ghi rõ nguồn và giấy phép; hãy thay bằng ảnh của bạn nếu định phân phối lại.
-- Script chỉ thao tác trong `~`, không đụng tới `/etc`, GDM hay kernel, và không mang theo tài khoản hay mật khẩu.
-
 ## Ghi công
 
 - Theme GTK, icon và con trỏ MacTahoe, icon WhiteSur: [vinceliuice](https://github.com/vinceliuice).
