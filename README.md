@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="preview/mactahoe-big.png" alt="Hình ảnh giao diện Mactahoe đầy đủ" width="800" />
+  <img src="preview/Screenshot From 2026-12-24 01-40-40.png" alt="Hình ảnh giao diện Mactahoe đầy đủ" width="800" />
 </p>
 
 # MacTahoe cho CachyOS
