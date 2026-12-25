@@ -13,10 +13,12 @@ const BMS_UUID = 'blur-my-shell@aunetx';
 
 // Kiểm tra widget lúc vừa vào Desktop (đơn vị: ms, tính từ lúc đảo bắt đầu chạy)
 const CHECK_RESTART_AT_MS = 3000;
-const CHECK_TOTAL_MS = 5000;
+const CHECK_TIMEOUT_MS = 10000;
 const CHECK_DONE_SHOW_MS = 3000;
 const CHECK_TEXT = 'Đang kiểm tra tiến trình Mactahoe Widget...';
 const CHECK_DONE_TEXT = '✔ Đã kiểm tra xong các tiến trình';
+const CHECK_FAILED_TEXT = '✖ Không khởi động lại được Mactahoe Widget';
+const CHECK_UNKNOWN_TEXT = '⚠ Chưa xác nhận được kết quả kiểm tra Widget';
 
 export default class DindExtension extends Extension {
     enable() {
@@ -113,9 +115,19 @@ export default class DindExtension extends Extension {
             return GLib.SOURCE_REMOVE;
         });
         this._checkIds.push(id);
+        return id;
+    }
+
+    _cancelLater(id) {
+        if (!this._checkIds.includes(id))
+            return;
+        this._checkIds = this._checkIds.filter(item => item !== id);
+        GLib.source_remove(id);
     }
 
     _clearCheck() {
+        this._checkCancellable?.cancel();
+        this._checkCancellable = null;
         this._checkIds?.forEach(id => GLib.source_remove(id));
         this._checkIds = [];
     }
@@ -127,17 +139,44 @@ export default class DindExtension extends Extension {
             return;
 
         this._island?.setNotice(CHECK_TEXT);
-        this._later(CHECK_RESTART_AT_MS, () => {
-            try {
-                Gio.Subprocess.new([script, 'restart'], Gio.SubprocessFlags.NONE);
-            } catch (e) {
-                console.warn(`[Dind] không chạy được mactahoe-widgets restart: ${e.message}`);
-            }
-        });
-        this._later(CHECK_TOTAL_MS, () => {
-            this._island?.setNotice(CHECK_DONE_TEXT);
+        this._later(CHECK_RESTART_AT_MS, () => this._restartWidgets(script));
+    }
+
+    /// Chỉ báo thành công khi lệnh restart thoát với mã 0.
+    _restartWidgets(script) {
+        const cancellable = new Gio.Cancellable();
+        this._checkCancellable = cancellable;
+
+        let settled = false;
+        let timeoutId = 0;
+        const finish = text => {
+            if (settled || cancellable.is_cancelled())
+                return;
+            settled = true;
+            this._cancelLater(timeoutId);
+            this._island?.setNotice(text);
             this._later(CHECK_DONE_SHOW_MS, () => this._island?.setNotice(null));
-        });
+        };
+        const fail = e => {
+            console.warn(`[Dind] mactahoe-widgets restart lỗi: ${e.message}`);
+            finish(CHECK_FAILED_TEXT);
+        };
+
+        try {
+            const proc = Gio.Subprocess.new([script, 'restart'], Gio.SubprocessFlags.NONE);
+            timeoutId = this._later(CHECK_TIMEOUT_MS, () => finish(CHECK_UNKNOWN_TEXT));
+            proc.wait_check_async(cancellable, (p, res) => {
+                try {
+                    p.wait_check_finish(res);
+                    finish(CHECK_DONE_TEXT);
+                } catch (e) {
+                    if (!cancellable.is_cancelled())
+                        fail(e);
+                }
+            });
+        } catch (e) {
+            fail(e);
+        }
     }
 
     /// Gắn/gỡ blur tuỳ theo Blur My Shell có đang chạy hay không.

@@ -232,3 +232,17 @@
     font-size: 13px;
     font-weight: 600;
 }
+
+/* ---- Tab Lịch ---- */
+.dind-cal { padding: 14px 16px 10px 16px; spacing: 14px; color: #ffffff; }
+.dind-cal-weekday { font-size: 10px; color: rgba(255, 255, 255, 0.5); text-align: center; }
+.dind-cal-cell { width: 36px; height: 34px; border-radius: 9px; font-size: 11px; color: #ffffff; }
+.dind-cal-cell:hover { background-color: rgba(255, 255, 255, 0.12); }
+.dind-cal-other { color: rgba(255, 255, 255, 0.3); }
+.dind-cal-today { font-weight: 800; border: 1px solid rgba(255, 255, 255, 0.5); }
+.dind-cal-selected { background-color: rgba(255, 255, 255, 0.22); }
+.dind-cal-dots { spacing: 2px; height: 5px; }
+.dind-cal-dot { width: 5px; height: 5px; border-radius: 3px; }
+.dind-cal-day { spacing: 6px; }
+.dind-cal-list { spacing: 8px; }
+.dind-cal-chip { font-size: 11px; padding: 1px 0; }

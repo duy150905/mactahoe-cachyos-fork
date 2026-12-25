@@ -6,6 +6,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { MusicTab } from './music_tab.js';
 import { NotificationsTab } from './notifications_tab.js';
+import { ShelfTab } from './shelf_tab.js';
+import { CalendarTab } from './calendar_tab.js';
 
 const COLLAPSED_MIN_W = 120;
 const COLLAPSED_MAX_W = 300;
@@ -140,6 +142,8 @@ export class Island {
                 feed: this._notifications,
                 settings: this._settings,
             }),
+            new ShelfTab({ settings: this._settings }),
+            new CalendarTab(),
         ];
         this._tabs.forEach(tab => this._viewport.add_child(tab.actor));
 
@@ -641,10 +645,10 @@ export class Island {
         if (index === this._tabIndex)
             return;
         if (this._expanded)
-            this._tabs[this._tabIndex].onHide();
+            this._tabCall('onHide');
         this._tabIndex = index;
         if (this._expanded)
-            this._tabs[index].onShow();
+            this._tabCall('onShow');
         this._applySizes();
         this._layoutTabs(true);
         if (this._expanded)

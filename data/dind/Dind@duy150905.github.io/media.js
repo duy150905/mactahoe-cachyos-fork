@@ -102,7 +102,7 @@ export class LyricsProvider {
     }
 
     fetch(meta, cb) {
-        const key = sha1(`${meta.artist}|${meta.title}|${meta.album}|${Math.round(meta.length / 1e6)}`);
+        const key = sha1(`v2|${meta.artist}|${meta.title}|${meta.album}|${Math.round(meta.length / 1e6)}`);
         dbg('fetch', `"${meta.title}" / "${meta.artist}" / "${meta.album}"`, `${Math.round(meta.length / 1e6)}s`);
         if (this._mem.has(key)) {
             dbg('trúng cache RAM');
@@ -190,11 +190,12 @@ export class LyricsProvider {
             if (!Array.isArray(json))
                 return done(null);
             const seconds = meta.length / 1e6;
-            const synced = json.filter(r => r.syncedLyrics);
-            const best = seconds
-                ? synced.find(r => Math.abs((r.duration ?? 0) - seconds) <= 3) ?? synced[0]
-                : synced[0];
-            return done(normalize(best ?? json.find(r => r.plainLyrics)));
+            // Biết thời lượng thì chỉ nhận bản lệch tối đa 3 giây, tránh lấy nhầm bản khác
+            const matches = seconds
+                ? json.filter(r => Math.abs((r.duration ?? 0) - seconds) <= 3)
+                : json;
+            const best = matches.find(r => r.syncedLyrics) ?? matches.find(r => r.plainLyrics);
+            return done(normalize(best));
         });
     }
 

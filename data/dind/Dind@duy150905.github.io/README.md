@@ -5,6 +5,8 @@ Dynamic Island cho GNOME Shell: viên thuốc trên top bar, bấm để phóng 
 ## Tính năng
 - Tab Nhạc: điều khiển trình phát MPRIS, tua bài, lời đồng bộ từ lrclib.net.
 - Tab Thông báo.
+- Tab Lịch: gộp nhiều lịch trình vào một lưới tháng; nút bút chì để thêm/xoá. Liên kết lịch ngoài bằng link iCal (https/webcal) hoặc file `.ics`, chỉ đọc, tải lại khi mở tab nếu bản lưu cũ hơn 30 phút. Dữ liệu ở `~/.local/share/dind/`.
+- Tab Khay file: Ctrl+C file rồi bấm Dán; bấm dòng để mở, nút chép để Ctrl+V nơi khác. Nút cửa sổ mở khay GTK4 để kéo thả (cần `gjs`). Chỉ lưu đường dẫn trong `~/.local/share/dind/shelf.json`.
 - Nền mờ khi có Blur My Shell.
 
 ## Yêu cầu
