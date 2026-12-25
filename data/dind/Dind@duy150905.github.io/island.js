@@ -5,6 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { MusicTab } from './music_tab.js';
+import { NotificationsTab } from './notifications_tab.js';
 
 const COLLAPSED_MIN_W = 120;
 const COLLAPSED_MAX_W = 300;
@@ -26,7 +27,7 @@ const TAB_SLIDE_MS = 320;
 const SCROLL_THRESHOLD = 5;
 const SCROLL_LOCK_MS = 400;
 
-const DEBUG = true;
+const DEBUG = false;
 const dbg = (...a) => {
     if (DEBUG)
         console.log('[Dind][dbg]', ...a);
@@ -36,8 +37,9 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, p) => a + (b - a) * p;
 
 export class Island {
-    constructor({ settings, mpris, art, lyrics }) {
+    constructor({ settings, mpris, art, lyrics, notifications }) {
         this._settings = settings;
+        this._notifications = notifications;
         this._mpris = mpris;
         this._art = art;
         this._lyrics = lyrics;
@@ -117,6 +119,7 @@ export class Island {
 
         this._expandedBox = new St.Widget({
             name: 'dind-expanded',
+            layout_manager: new Clutter.BinLayout(),
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.START,
             opacity: 0,
@@ -133,13 +136,19 @@ export class Island {
                 lyrics: this._lyrics,
                 settings: this._settings,
             }),
+            new NotificationsTab({
+                feed: this._notifications,
+                settings: this._settings,
+            }),
         ];
         this._tabs.forEach(tab => this._viewport.add_child(tab.actor));
 
         this._dots = new St.BoxLayout({
             style_class: 'dind-dots',
+            x_expand: true,
+            y_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.START,
         });
         this._expandedBox.add_child(this._dots);
         this._buildDots();

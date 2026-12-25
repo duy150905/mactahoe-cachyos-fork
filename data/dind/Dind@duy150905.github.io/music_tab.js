@@ -7,6 +7,8 @@ import St from 'gi://St';
 
 const TICK_MS = 200;
 const SYNC_EVERY_TICKS = 20;
+// Tải lời bị lỗi mạng thì chờ chừng này rồi mới thử lại
+const LYRIC_RETRY_US = 30 * 1e6;
 
 const LYRIC_GAP = 10;
 const LYRIC_SCROLL_MS = 520;
@@ -71,6 +73,7 @@ export class MusicTab {
         this._artToken = 0;
         this._lyricsData = null;
         this._cancelLyrics = null;
+        this._retryAt = 0;
         this._lastIdx = -2;
         this._lyLabels = [];
         this._lyOff = [];
@@ -340,6 +343,7 @@ export class MusicTab {
         const key = `${m.trackId}|${m.title}|${m.artist}|${m.length}`;
         if (key !== this._key) {
             this._key = key;
+            this._retryAt = 0;
             this._cancelLyrics?.();
             this._cancelLyrics = null;
             this._lyricsData = null;
@@ -399,6 +403,8 @@ export class MusicTab {
             return;
         if (!this._settings.get_boolean('lyrics-enabled'))
             return;
+        if (this._lyricsData?.state === 'error' && GLib.get_monotonic_time() < this._retryAt)
+            return;
 
         const key = this._key;
         this._lyricsData = null;
@@ -413,6 +419,8 @@ export class MusicTab {
                     return;
                 this._cancelLyrics = null;
                 this._lyricsData = result;
+                if (result.state === 'error')
+                    this._retryAt = GLib.get_monotonic_time() + LYRIC_RETRY_US;
                 this._lastIdx = -2;
                 this._update();
             });
@@ -422,6 +430,7 @@ export class MusicTab {
             console.error(`[Dind] fetch lời bài hát ném lỗi: ${e.message}\n${e.stack}`);
             this._cancelLyrics = null;
             this._lyricsData = { state: 'error', lines: [] };
+            this._retryAt = GLib.get_monotonic_time() + LYRIC_RETRY_US;
             this._lastIdx = -2;
             this._update();
         }

@@ -1,11 +1,13 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { Island } from './island.js';
 import { MprisManager } from './mpris.js';
 import { LyricsProvider, ArtCache } from './media.js';
+import { NotificationFeed } from './notifications.js';
 
 const BMS_UUID = 'blur-my-shell@aunetx';
 
@@ -25,12 +27,17 @@ export default class DindExtension extends Extension {
         this._art = new ArtCache(cacheDir);
         this._lyrics = new LyricsProvider(cacheDir);
         this._mpris = new MprisManager(() => this._island?.refresh());
+        this._notifications = new NotificationFeed({
+            tray: Main.messageTray,
+            dismissReason: MessageTray.NotificationDestroyedReason?.DISMISSED,
+        });
 
         this._island = new Island({
             settings: this._settings,
             mpris: this._mpris,
             art: this._art,
             lyrics: this._lyrics,
+            notifications: this._notifications,
         });
         Main.layoutManager.addTopChrome(this._island.actor, { trackFullscreen: true });
 
@@ -50,6 +57,7 @@ export default class DindExtension extends Extension {
             this._startId = 0;
             this._island?.start();
             this._mpris?.start();
+            this._notifications?.start();
             this._syncBlur();
             if (atLogin)
                 this._checkWidgets();
@@ -83,6 +91,8 @@ export default class DindExtension extends Extension {
 
         this._mpris?.destroy();
         this._mpris = null;
+        this._notifications?.stop();
+        this._notifications = null;
 
         if (this._island) {
             Main.layoutManager.removeChrome(this._island.actor);

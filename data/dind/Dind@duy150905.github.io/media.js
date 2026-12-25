@@ -3,13 +3,35 @@ import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
 const LRCLIB = 'https://lrclib.net/api';
-const USER_AGENT = 'Dind-GNOME-Extension/1 (https://github.com/adfoxtheme/mactahoe-ubuntu)';
+const USER_AGENT = 'Dind-GNOME-Extension/1 (https://github.com/duy150905/mactahoe-cachyos-fork)';
 
-const DEBUG = true;
+const DEBUG = false;
 const dbg = (...a) => {
     if (DEBUG)
         console.log('[Dind][lyrics]', ...a);
 };
+
+// File cache cũ hơn chừng này sẽ bị xoá khi bật extension
+const CACHE_MAX_AGE_S = 90 * 24 * 3600;
+
+function pruneCache(dir) {
+    const limit = Date.now() / 1000 - CACHE_MAX_AGE_S;
+    try {
+        const folder = Gio.File.new_for_path(dir);
+        const files = folder.enumerate_children(
+            'standard::name,standard::type,time::modified',
+            Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        let info;
+        while ((info = files.next_file(null))) {
+            if (info.get_file_type() === Gio.FileType.REGULAR &&
+                info.get_attribute_uint64('time::modified') < limit)
+                folder.get_child(info.get_name()).delete(null);
+        }
+        files.close(null);
+    } catch (e) {
+        console.warn(`[Dind] không dọn được cache ${dir}: ${e.message}`);
+    }
+}
 
 function buildQuery(params) {
     return Object.entries(params)
@@ -73,6 +95,7 @@ export class LyricsProvider {
     constructor(cacheDir) {
         this._dir = GLib.build_filenamev([cacheDir, 'lyrics']);
         GLib.mkdir_with_parents(this._dir, 0o755);
+        pruneCache(this._dir);
         this._mem = new Map();
         this._session = makeSession();
         this._cancellable = null;
@@ -220,6 +243,7 @@ export class ArtCache {
     constructor(cacheDir) {
         this._dir = GLib.build_filenamev([cacheDir, 'art']);
         GLib.mkdir_with_parents(this._dir, 0o755);
+        pruneCache(this._dir);
         this._mem = new Map();
         this._pending = new Map();
         this._session = makeSession();
